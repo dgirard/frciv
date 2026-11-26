@@ -47,6 +47,10 @@ const SOURCES = [
   ["Ministère de la Culture — Liste des festivals", "Festivals par commune et discipline.", "https://www.data.gouv.fr/fr/datasets/liste-des-festivals-en-france/"],
   ["INSEE — Fichier des prénoms", "Prénoms donnés par département depuis 1900.", "https://www.insee.fr/fr/statistiques/7633685"],
   ["Ministère de l'Intérieur — Données des élections agrégées", "Résultats par bureau de vote 1999-2026 ; référendums 2000 et 2005.", "https://www.data.gouv.fr/fr/datasets/donnees-des-elections-agregees/"],
+  ["IGN — BD CARTO V5 (WFS Géoplateforme)", "Cours d'eau de 15 m de large ou plus, autoroutes et routes nationales.", "https://geoservices.ign.fr/bdcarto"],
+  ["Natural Earth 1:10m", "Voies ferrées.", "https://www.naturalearthdata.com/"],
+  ["Eurostat — trafic des aéroports (avia_paoa)", "Passagers annuels de chaque aéroport.", "https://ec.europa.eu/eurostat/databrowser/view/avia_paoa/default/table"],
+  ["geo.api.gouv.fr — EPCI", "Intercommunalité de chaque commune.", "https://geo.api.gouv.fr/decoupage-administratif/epcis"],
   ["Wikidata", "Patrimoine mondial UNESCO, parcs nationaux et régionaux, cathédrales, ports, bases militaires, stations de ski.", "https://query.wikidata.org/"],
 ];
 
@@ -78,6 +82,8 @@ function pediaPages() {
       <tr><td>${TERRAIN.plains.name}</td><td>le reste : grandes cultures</td></tr>
       <tr><td>Forêt</td><td>forêts > 42 % (conifères si dominants)</td></tr>
       <tr><td>Zone urbaine</td><td>tissu urbain et zones d'activités > 30 %</td></tr></table>
+      <h3>Paysages et relief</h3><p>Chaque case reçoit aussi un <b>paysage</b> d'après les classes détaillées de Corine : « Ville » dès que le bâti couvre 30 % des terres ; sinon la famille dominante : forêt (feuillus 311, conifères 312, mélangée 313), landes et maquis (322-324, 334), pelouses et alpages (321, 333, 141-142), prairies et bocage (231, 242-244), cultures (211-223, 241, détaillées en grandes cultures, vignobles, vergers et oliveraies), zones humides (411-423), roche et sable (131, 331-332), glaciers (335), lacs (511-512). Le <b>relief</b> vient de l'écart-type des altitudes de la case : plaine (< 45 m), collines (≥ 45 m), montagnes (≥ 170 m ou altitude moyenne ≥ 1 500 m), sommets (altitude moyenne ≥ 2 100 m). Ces règles reprennent celles de <a href="https://mathieuastruc.com/franceciv/" target="_blank" rel="noopener">franceciv</a>.</p>
+      <h3>Fleuves, routes et voies ferrées</h3><p>Cours d'eau de 15 m de large ou plus et autoroutes et routes nationales de la BD CARTO de l'IGN (service WFS de la Géoplateforme), voies ferrées de Natural Earth 1:10m. L'intercommunalité affichée au survol est celle de la commune la plus peuplée de la case (geo.api.gouv.fr).</p>
       <h3>Ressources</h3><table>${Object.entries({
         wine: "vignes > 12 %", olives: "oliveraies > 10 % au sud de 44,5°N", fruit: "vergers > 8 %", wheat: "terres arables > 70 %", cattle: "prairies > 45 %",
         stone: "carrières > 6 %", salt: "marais maritimes > 15 % sur la côte", timber: "conifères > 45 %", uranium: "centrale nucléaire", hydro: "> 150 MW hydrauliques",

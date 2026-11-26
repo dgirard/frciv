@@ -101,6 +101,28 @@ export function registerCatalog(cat) {
     if (!byId.has(m.id)) { LENSES.push(L); byId.set(m.id, L); }
   }
 }
+// Categorical lenses built from per-hex labels (landscape, relief)
+export const COVER_COLORS = {
+  "Grandes cultures": "#d9c36a", "Prairies et bocage": "#8fbf5a", "Forêt de feuillus": "#3f8a3a", "Forêt de conifères": "#2a5e3c",
+  "Forêt mélangée": "#56803e", "Forêt tropicale": "#1f6b4a", "Landes et maquis": "#a48a5a", "Vignobles": "#8a3f7a",
+  "Vergers et oliveraies": "#c99a3a", "Ville": "#9a9aa0", "Pelouses et alpages": "#b7d38a", "Zones humides": "#5ab0a8",
+  "Roche et sable": "#cfc3a8", "Glaciers et neiges": "#eef3f6", "Lacs et étangs": "#4a8fd0",
+};
+export const RELIEF_COLORS = { "Plaine": "#a8c37a", "Collines": "#c9a45c", "Montagnes": "#8a6a4a", "Sommets": "#f2f2f2" };
+export function registerCategories() {
+  const mk = (id, g, name, ic, desc, src, vals, cmap) => {
+    W.lens[id] = vals;
+    const present = new Set(vals.filter(Boolean));
+    const L = { id, g, name, ic, desc, src, cat: true, precolored: true, colors: vals.map((v) => (v ? cmap[v] || "#777" : null)),
+      catLegend: Object.entries(cmap).filter(([k]) => present.has(k)), fmtVal: (v) => v || "n.d.", f: (v) => v || "n.d." };
+    if (!byId.has(id)) { LENSES.push(L); byId.set(id, L); }
+  };
+  if (W.c.cover) mk("cover", "Territoire", "Paysages", "🏞", "Le paysage dominant de chaque case, d'après Corine Land Cover : forêts (feuillus, conifères, mélangée), prairies et bocage, grandes cultures, vignobles, vergers et oliveraies, landes et maquis, pelouses et alpages, zones humides, roche, glaciers, lacs ; « Ville » dès que le bâti couvre 30 % des terres.",
+    "Corine Land Cover 2018 (IGN / Copernicus)", W.c.cover, COVER_COLORS);
+  if (W.c.relief) mk("relief", "Territoire", "Relief", "🏔", "Plaine (écart-type des altitudes de la case < 45 m), collines (≥ 45 m), montagnes (≥ 170 m ou altitude moyenne ≥ 1 500 m), sommets (altitude moyenne ≥ 2 100 m).",
+    "AWS Terrain Tiles (SRTM / EU-DEM)", W.c.relief, RELIEF_COLORS);
+}
+
 export const QUICK = ["dens", "income", "gdp", "cadres", "growth", "mh", "elev"];
 export const byId = new Map(LENSES.map((l) => [l.id, l]));
 

@@ -176,6 +176,21 @@ def main():
             res = requests.get(f"https://www.data.gouv.fr/api/1/datasets/{ds}/", timeout=60).json()["resources"]
             url = next(r["url"] for r in res if pick in r["title"] or pick in r["url"])
             get("extra2/" + name, url)
+    # --- Natural Earth (railways), EPCI, airport traffic ------------------------
+    os.makedirs(os.path.join(RAW, "ne"), exist_ok=True)
+    for f in ("physical/ne_10m_rivers_lake_centerlines", "physical/ne_10m_rivers_europe", "cultural/ne_10m_roads", "cultural/ne_10m_railroads"):
+        b_ = f.split("/")[1]
+        z = get(f"ne/{b_}.zip", f"https://naciscdn.org/naturalearth/10m/{f}.zip", headers={"User-Agent": B})
+        if z and not os.path.isdir(os.path.join(RAW, "ne", b_)):
+            zipfile.ZipFile(z).extractall(os.path.join(RAW, "ne", b_))
+    get("epcis.json", "https://geo.api.gouv.fr/epcis", params={"fields": "nom,code"})
+    get("communes_epci.json", "https://geo.api.gouv.fr/communes", params={"fields": "code,codeEpci", "format": "json"})
+    import pandas as _pd
+    _ap = _pd.read_csv(os.path.join(RAW, "airports.csv"), dtype=str)
+    _ap = _ap[_ap.iso_country.isin(["FR", "GP", "MQ", "GF", "RE", "YT"]) & _ap.type.isin(["large_airport", "medium_airport"]) & (_ap.scheduled_service == "yes")]
+    get("eurostat_avia_paoa.json", "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/avia_paoa",
+        params=[("format", "JSON"), ("lang", "fr"), ("tra_meas", "PAS_CRD"), ("schedule", "TOTAL"), ("tra_cov", "TOTAL"), ("unit", "PAS"),
+                ("freq", "A"), ("sinceTimePeriod", "2022")] + [("rep_airp", f"FR_{i}") for i in _ap.ident if isinstance(i, str) and len(i) == 4])
     print("done")
 
 

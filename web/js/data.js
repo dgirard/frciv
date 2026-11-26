@@ -4,12 +4,12 @@ export const W = {};
 const SQ3 = Math.sqrt(3);
 
 export async function loadWorld() {
-  const names = ["meta", "cells", "cities", "wonders", "depts", "borders", "communes", "elections", "extra", "extra_lenses", "catalog"];
+  const names = ["meta", "cells", "cities", "wonders", "depts", "borders", "communes", "elections", "extra", "extra_lenses", "catalog", "lines"];
   const res = await Promise.all(names.map((n) => fetch(`data/${n}.json`).then((r) => {
     if (!r.ok) throw new Error(`data/${n}.json: ${r.status}`);
     return r.json();
   })));
-  const [meta, cells, cities, wonders, depts, borders, communes, elections, extra, extraLenses, catalog] = res;
+  const [meta, cells, cities, wonders, depts, borders, communes, elections, extra, extraLenses, catalog, lines] = res;
   W.meta = meta;
   W.R = meta.hex.size / 1000; // hex circumradius in km (world units)
   W.c = cells.cells;
@@ -22,6 +22,14 @@ export async function loadWorld() {
   W.borders = borders;
   W.nat = meta.national;
   W.terr = meta.territories || [];
+  W.epci = meta.epci || [];
+  // network polylines (world km) with bounding boxes for culling
+  const prep = (arr) => arr.map((l) => {
+    const p = Float32Array.from(l.p); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let k = 0; k < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]); }
+    return { ...l, p, bb: [x0, y0, x1, y1] };
+  });
+  W.lines = { rivers: prep(lines.rivers || []), roads: prep(lines.roads || []), rail: prep(lines.rail || []), src: lines.src };
   W.terrByCode = new Map(W.terr.map((t) => [t.code, t]));
   W.communes = communes;
   Object.assign(W.lens, extraLenses);

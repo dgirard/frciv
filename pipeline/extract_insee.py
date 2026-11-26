@@ -66,6 +66,19 @@ M = {
     ("DS_BPE", "FACILITIES_FACILITY_TYPE_B207"): "bpe_bakery",
     ("DS_BPE", "FACILITIES_FACILITY_TYPE_B326"): "bpe_ev",
     ("DS_SIDE_CREA_ENT_COM", "ENT_CREA"): "biz_creations",
+    ("DS_RP_NAVETTES_PRINC", "POP_TRANS_1"): "tr_none",
+    ("DS_RP_NAVETTES_PRINC", "POP_TRANS_2"): "tr_walk",
+    ("DS_RP_NAVETTES_PRINC", "POP_TRANS_3"): "tr_bike",
+    ("DS_RP_NAVETTES_PRINC", "POP_TRANS_4"): "tr_moto",
+    ("DS_RP_NAVETTES_PRINC", "POP_TRANS_5"): "tr_car",
+    ("DS_RP_NAVETTES_PRINC", "POP_TRANS_6"): "tr_public",
+    ("DS_RP_NAVETTES_PRINC", "POP_WORK_AREA_10"): "work_same",
+    ("DS_RP_NAVETTES_PRINC", "POP_WORK_AREA_20_30"): "work_other",
+    ("DS_RP_MIGRES_PRINC", "POP_AGE_Y_GE1"): "pop1p",
+    ("DS_RP_MIGRES_PRINC", "POP_AGE_Y_GE1_PREV_RES_AREA_11"): "mig_same",
+    ("DS_RP_MIGRES_PRINC", "POP_AGE_Y_GE1_PREV_RES_AREA_23"): "mig_otherreg",
+    ("DS_RP_MIGRES_PRINC", "POP_AGE_Y_GE1_PREV_RES_AREA_24"): "mig_dom",
+    ("DS_RP_MIGRES_PRINC", "POP_AGE_Y_GE1_PREV_RES_AREA_25T32"): "mig_abroad",
 }
 HIST = {"1968": "pop1968", "1999": "pop1999", "2012": "pop2012"}
 OBJECTS = ["COM", "ARM", "AAV2020", "DEP", "REG", "FRANCE"]

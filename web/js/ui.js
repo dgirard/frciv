@@ -276,7 +276,7 @@ export function showHex(i) {
     <div class="legend-row"><span style="--c:#3f7a35">Forêt ${fmt.pct(forest, 0)}</span><span style="--c:#c9b45f">Agricole ${fmt.pct(farm, 0)}</span><span style="--c:#8a4a8a">Vigne ${fmt.pct(vine, 0)}</span><span style="--c:#7a7a72">Autre ${fmt.pct(other, 0)}</span></div>`;
   const lensRow = (id) => { const l = byId.get(id); return [`<span class="linkish" data-lens="${id}">${l.ic} ${l.name}</span>`, formatLens(l, L[id][i])]; };
   const html = header(esc(W.c.name[i] || "Hexagone"),
-    `${TERRAIN[t]?.name ?? t}${f ? " · " + FEATURE[f] : ""} · <span class="linkish" data-dept="${W.c.dep[i]}">${esc(deptName(W.c.dep[i]))}</span>`,
+    `${esc(W.c.cover?.[i] || TERRAIN[t]?.name || t)}${W.c.relief?.[i] ? " · " + esc(W.c.relief[i]) : ""}${W.c.epci?.[i] >= 0 ? " · " + esc(W.epci[W.c.epci[i]]) : ""} · <span class="linkish" data-dept="${W.c.dep[i]}">${esc(deptName(W.c.dep[i]))}</span>`,
     owner ? `<span class="tag linkish" data-city="${owner.id}">Territoire de ${esc(shortName(owner.name))}</span>` : `<span class="tag">Hors aire d'attraction</span>`)
     + (ws ? sec("Sur cette case", `<div class="wlist">${ws}</div>`) : "")
     + sec("Terrain", kv([["Altitude moyenne", `${fmt.int(L.elev[i])} m`], ["Point culminant", `${fmt.int(W.c.elev_max[i])} m`],
@@ -379,7 +379,11 @@ export function hexTooltip(i) {
   const t = W.c.terrain[i], f = W.c.feature[i];
   const owner = W.c.aav[i] ? W.cityById.get(W.c.aav[i]) : null;
   const tz = W.terrByCode.get(W.c.terr?.[i]);
-  let h = `<b>${esc(W.c.name[i] || "")}</b> <span class="tt-sub">${esc(deptName(W.c.dep[i]))}${tz ? ` · case de ${String(tz.hex_km).replace(".", ",")} km` : ""}</span><div class="tt-sub">${TERRAIN[t]?.name}${f ? " · " + FEATURE[f] : ""} · ${fmt.int(W.lens.elev[i])} m${owner ? " · " + esc(shortName(owner.name)) : ""}</div>`;
+  const cover = W.c.cover?.[i] || TERRAIN[t]?.name, relief = W.c.relief?.[i];
+  const epci = W.c.epci?.[i] >= 0 ? W.epci[W.c.epci[i]] : null;
+  let h = `<div class="tt-title"><b>${esc(cover)}</b>${relief && relief !== "Plaine" ? ` · ${esc(relief)}` : ""} · ${fmt.int(W.lens.elev[i])} m</div>
+    <div>${esc(W.c.name[i] || "")}${epci ? ` · ${esc(epci)}` : ""} · ${esc(deptName(W.c.dep[i]))}</div>
+    <div class="tt-sub">${owner ? "Aire de " + esc(shortName(owner.name)) : "Hors aire d'attraction"}${tz ? ` · case de ${String(tz.hex_km).replace(".", ",")} km` : ""}</div>`;
   if (W.c.res[i].length) h += `<div>${W.c.res[i].map((r) => RES[r].e + " " + RES[r].n).join(" · ")}</div>`;
   if (S.lens) {
     const L = byId.get(S.lens);

@@ -6,7 +6,7 @@ const SQ3 = Math.sqrt(3);
 export const S = {
   cam: { x: 0, y: 0, s: 1 },
   lens: null,
-  showRes: true, showYields: false, showWonders: true, showBorders: true,
+  showRes: true, showYields: false, showWonders: true, showBorders: true, showNet: true,
   cityMode: "aav",     // "aav" (aires d'attraction) | "com" (communes >= 30 000 hab.)
   hover: -1,
   sel: null,           // {type:'hex'|'city'|'dept'|'wonder', id}
@@ -223,6 +223,7 @@ export function draw() {
     const [a, b] = toScreen(x0, y0), [d, e] = toScreen(x1, y1); c.moveTo(a, b); c.lineTo(d, e);
   }
   c.stroke();
+  if (S.showNet) drawNetworks(c, R, L);
   if (S.showBorders) drawBorders(c, R, vis);
   if (S.showRes && R >= 13) drawResources(c, R, vis, L);
   if (S.showYields && R >= 22) drawYields(c, R, vis);
@@ -236,6 +237,43 @@ export function draw() {
   drawMini();
 }
 
+// Rivers (IGN BD CARTO), motorways & national roads (BD CARTO), railways (Natural Earth)
+function polyline(c, l, [wx0, wy0, wx1, wy1]) {
+  const b = l.bb; if (b[2] < wx0 || b[0] > wx1 || b[3] < wy0 || b[1] > wy1) return false;
+  const p = l.p;
+  let [x, y] = toScreen(p[0], p[1]); c.moveTo(x, y);
+  for (let k = 2; k < p.length; k += 2) { [x, y] = toScreen(p[k], p[k + 1]); c.lineTo(x, y); }
+  return true;
+}
+function drawNetworks(c, R, L) {
+  if (!W.lines) return;
+  const vb = [...toWorld(-20, -20), ...toWorld(S.w + 20, S.h + 20)];
+  const dim = L ? 0.55 : 1;
+  c.lineCap = "round"; c.lineJoin = "round";
+  // rivers: big ones always, the others from medium zoom
+  for (const big of [false, true]) {
+    if (!big && R < 3.5) continue;
+    c.beginPath();
+    for (const l of W.lines.rivers) if ((l.r <= 2) === big) polyline(c, l, vb);
+    c.strokeStyle = L ? `rgba(120,190,255,${0.55 * dim})` : big ? "#3f88c5" : "#4f95cc";
+    c.lineWidth = big ? Math.max(1.6, Math.min(5, R / 3.2)) : Math.max(0.9, Math.min(3, R / 5.5));
+    c.stroke();
+  }
+  if (R >= 3) {
+    // railways: dark line, with ties when zoomed in
+    c.beginPath(); for (const l of W.lines.rail) polyline(c, l, vb);
+    c.strokeStyle = `rgba(55,45,40,${0.75 * dim})`; c.lineWidth = Math.max(1, Math.min(2.4, R / 8)); c.stroke();
+    if (R >= 10) { c.setLineDash([1.5, 5]); c.lineWidth = Math.min(7, R / 3); c.strokeStyle = `rgba(55,45,40,${0.55 * dim})`; c.stroke(); c.setLineDash([]); }
+    // roads: national roads thin, motorways cased
+    for (const cls of [1, 0]) {
+      c.beginPath(); for (const l of W.lines.roads) if (l.c === cls) polyline(c, l, vb);
+      const w = cls === 0 ? Math.max(1.6, Math.min(5, R / 3.5)) : Math.max(1, Math.min(3, R / 6));
+      if (cls === 0) { c.strokeStyle = `rgba(70,50,30,${0.6 * dim})`; c.lineWidth = w + 2; c.stroke(); }
+      c.strokeStyle = cls === 0 ? `rgba(236,214,160,${dim})` : `rgba(228,205,150,${0.85 * dim})`; c.lineWidth = w; c.stroke();
+    }
+  }
+}
+
 // Overseas insets ("cartouches"): a framed box with the territory name and its real hex size.
 function drawFrames(c, labels) {
   for (const t of W.terr || []) {
@@ -243,12 +281,16 @@ function drawFrames(c, labels) {
     const [a, b] = toScreen(x0, y0), [d, e] = toScreen(x1, y1);
     if (d < 0 || a > S.w || e < 0 || b > S.h) continue;
     if (!labels) {
-      c.fillStyle = "rgba(10,26,44,.55)"; c.fillRect(a, b, d - a, e - b);
-      c.strokeStyle = "rgba(240,216,150,.55)"; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.strokeRect(a, b, d - a, e - b); c.setLineDash([]);
+      const g = c.createLinearGradient(a, b, a, e);
+      g.addColorStop(0, "rgba(16,92,120,.55)"); g.addColorStop(1, "rgba(10,56,86,.55)");
+      c.fillStyle = g; c.fillRect(a, b, d - a, e - b);
+      c.strokeStyle = "rgba(240,216,150,.85)"; c.lineWidth = 2.2; c.strokeRect(a, b, d - a, e - b);
+      c.strokeStyle = "rgba(0,0,0,.5)"; c.lineWidth = 1; c.strokeRect(a - 2, b - 2, d - a + 4, e - b + 4);
     } else {
       const fs = Math.max(11, Math.min(16, (d - a) / 14));
       c.font = `700 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = "left"; c.textBaseline = "top";
-      const label = t.name, sub = `cases de ${String(t.hex_km).replace(".", ",")} km · ×${String(t.mag).replace(".", ",")}`;
+      const dp = W.deptByCode.get(t.code)?.pop;
+      const label = `🌴 ${t.name}`, sub = `${dp ? Math.round(dp / 1000).toLocaleString("fr-FR") + " 000 hab. · " : ""}cases de ${String(t.hex_km).replace(".", ",")} km · ×${String(t.mag).replace(".", ",")}`;
       // label sits just above the frame, in the gap between insets, so city banners never cover it
       const lh = fs * 2.3, ly = b - lh - 2;
       const w = c.measureText(label).width;

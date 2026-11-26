@@ -393,3 +393,8 @@ body.panel-open .mission-bar { left: calc((100vw - 424px) / 2); width: min(820px
   body.fab-open .mission-bar { left: calc(294px + (100vw - 294px) / 2); width: min(820px, calc(100vw - 318px)); }
   body.fab-open.panel-open .mission-bar { left: calc(294px + (100vw - 294px - 424px) / 2); width: min(820px, calc(100vw - 742px)); }
 }
+.fab-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 6px 6px; }
+.fab-chip { font-size: 12.5px; padding: 4px 9px; border-radius: 12px; border: 1px solid rgba(90, 190, 200, .5); background: rgba(16, 92, 120, .35); color: #cdeff2; }
+.fab-chip:hover { border-color: var(--gold); color: var(--gold-2); }
+.tooltip .tt-title { font-size: 14px; margin-bottom: 2px; }
+.tooltip .tt-title b { font-family: var(--serif); font-size: 15px; }

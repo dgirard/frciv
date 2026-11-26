@@ -1,6 +1,6 @@
 import { W, loadWorld, worldToHex, hk } from "./data.js";
 import { S, initRender, resize, draw, toWorld, miniToWorld } from "./render.js";
-import { byId, QUICK, registerCatalog } from "./lenses.js";
+import { byId, QUICK, registerCatalog, registerCategories } from "./lenses.js";
 import { ensureHex, electionLens } from "./elections.js";
 import * as UI from "./ui.js";
 import { initModals, openPedia, openExplorer, openAdvisors, openHelp, closeModal, openDuel } from "./modals.js";
@@ -21,9 +21,9 @@ function fit() {
   const b = W.bounds, top = 48;
   // keep the map clear of the floating menu when it is open on a large screen
   const left = document.body.classList.contains("fab-open") && innerWidth > 820 ? 290 : 0;
-  S.cam.s = Math.min((S.w - left) / (b.x1 - b.x0), (S.h - top - 70) / (b.y1 - b.y0)) * 0.98;
+  S.cam.s = Math.min((S.w - left) / (b.x1 - b.x0), (S.h - top - 110) / (b.y1 - b.y0)) * 0.98;
   S.cam.x = (b.x0 + b.x1) / 2 - left / 2 / S.cam.s;
-  S.cam.y = (b.y0 + b.y1) / 2 - 12 / S.cam.s;
+  S.cam.y = (b.y0 + b.y1) / 2 + 18 / S.cam.s;
 }
 function zoomAt(sx, sy, f) {
   const [wx, wy] = toWorld(sx, sy);
@@ -197,7 +197,7 @@ function initInput() {
     flyTo(x, y, S.cam.s);
   });
 
-  const toggles = { "btn-res": "showRes", "btn-yields": "showYields", "btn-wonders": "showWonders", "btn-borders": "showBorders" };
+  const toggles = { "btn-res": "showRes", "btn-yields": "showYields", "btn-wonders": "showWonders", "btn-borders": "showBorders", "btn-net": "showNet" };
   for (const [id, k] of Object.entries(toggles)) {
     $(id).classList.toggle("on", S[k]);
     $(id).addEventListener("click", () => { S[k] = !S[k]; $(id).classList.toggle("on", S[k]); redraw(); });
@@ -223,6 +223,7 @@ function initInput() {
     else if (kl === "y") $("btn-yields").click();
     else if (kl === "w") $("btn-wonders").click();
     else if (kl === "b") $("btn-borders").click();
+    else if (kl === "n") $("btn-net").click();
     else if (kl === "c") $("btn-citymode").click();
     else if (kl === "e") openExplorer("dept");
     else if (kl === "a") openAdvisors();
@@ -250,6 +251,7 @@ async function main() {
     return;
   }
   registerCatalog(W.cat);
+  registerCategories();
   initRender($("map"), $("minimap"));
   resize(); fit();
   const app = {

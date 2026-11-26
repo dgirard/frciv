@@ -186,6 +186,8 @@ function syncFab() {
 function initFab() {
   $("fab-missions").innerHTML = MISSIONS.map((m) => `<button class="fab-item" data-m="${m.id}"><span>${m.ic}</span>${esc(m.t)}</button>`).join("");
   $("fab-missions").querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => { closeFab(); startMission(b.dataset.m); }));
+  $("fab-dom").innerHTML = (W.terr || []).map((t) => `<button class="fab-chip" data-dom="${t.code}">${esc(t.name)}</button>`).join("");
+  $("fab-dom").querySelectorAll("[data-dom]").forEach((b) => b.addEventListener("click", () => { closeFab(); app.select({ type: "dept", id: b.dataset.dom }, true); }));
   $("fab-btn").addEventListener("click", () => setFab($("fab-menu").hidden));
   $("fab-menu").addEventListener("click", (e) => { if (e.target.closest(".fab-item")) closeFab(); });
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#fab")) closeFab(); });

@@ -17,13 +17,16 @@ from pyproj import Transformer
 X0, Y1 = 90_000.0, 7_140_000.0      # grid origin (top-left) in Lambert-93, shared with build.py
 HEX_W_KM = 10.0                     # displayed hex width (flat to flat), km of the metropolitan frame
 
-# code, name, region code, official projection, magnification, lon/lat bounding box
+# code, name, region code, official projection, magnification, lon/lat bounding box, placement
+# placement: ("column",) stacks the inset in the Atlantic column west of Brittany (the Americas side);
+#            (x_left, y_top) puts it at that world-km position (Indian Ocean territories go to the
+#            open Mediterranean between Cap Creus and Corsica).
 TERRITORIES = [
-    ("971", "Guadeloupe", "01", "EPSG:5490", 2.5, (-61.85, 15.82, -60.98, 16.53)),
-    ("972", "Martinique", "02", "EPSG:5490", 3.0, (-61.25, 14.38, -60.80, 14.89)),
-    ("973", "Guyane", "03", "EPSG:2972", 0.667, (-54.62, 2.10, -51.62, 5.78)),
-    ("974", "La Réunion", "04", "EPSG:2975", 2.5, (55.20, -21.40, 55.85, -20.86)),
-    ("976", "Mayotte", "06", "EPSG:4471", 4.0, (44.98, -13.02, 45.32, -12.63)),
+    ("971", "Guadeloupe", "01", "EPSG:5490", 3.2, (-61.85, 15.82, -60.98, 16.53), ("column",)),
+    ("972", "Martinique", "02", "EPSG:5490", 3.8, (-61.25, 14.38, -60.80, 14.89), ("column",)),
+    ("973", "Guyane", "03", "EPSG:2972", 0.8, (-54.62, 2.10, -51.62, 5.78), ("column",)),
+    ("974", "La Réunion", "04", "EPSG:2975", 3.0, (55.20, -21.40, 55.85, -20.86), ("row",)),
+    ("976", "Mayotte", "06", "EPSG:4471", 4.0, (44.98, -13.02, 45.32, -12.63), ("row",)),
 ]
 COLUMN_RIGHT_KM = -70.0             # right edge of the inset column (world km, metro Brittany starts at ~+55)
 COLUMN_TOP_KM = 50.0
@@ -34,8 +37,8 @@ _L93 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
 
 
 class _Terr:
-    def __init__(self, code, name, reg, crs, mag, bbox):
-        self.code, self.name, self.reg, self.mag, self.bbox = code, name, reg, mag, bbox
+    def __init__(self, code, name, reg, crs, mag, bbox, place):
+        self.code, self.name, self.reg, self.mag, self.bbox, self.place = code, name, reg, mag, bbox, place
         self.tr = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
         lo = np.linspace(bbox[0], bbox[2], 25); la = np.linspace(bbox[1], bbox[3], 25)
         LO, LA = np.meshgrid(lo, la)
@@ -52,10 +55,21 @@ class _Terr:
 
 TERR = [_Terr(*t) for t in TERRITORIES]
 _y = COLUMN_TOP_KM
-for t in TERR:  # stack the insets in one column, right-aligned
-    t.ax = COLUMN_RIGHT_KM - t.w_km / 2
-    t.ay = _y + t.h_km / 2
-    _y += t.h_km + GAP_KM
+for t in TERR:
+    if t.place[0] == "column":  # stack in the Atlantic column, right-aligned
+        t.ax = COLUMN_RIGHT_KM - t.w_km / 2
+        t.ay = _y + t.h_km / 2
+        _y += t.h_km + GAP_KM
+    elif t.place[0] != "row":   # explicit top-left corner
+        t.ax = t.place[0] + t.w_km / 2
+        t.ay = t.place[1] + t.h_km / 2
+# "row" insets (Indian Ocean) sit side by side under the column, right-aligned with it
+_row = [t for t in TERR if t.place[0] == "row"]
+_x = COLUMN_RIGHT_KM
+for t in reversed(_row):
+    t.ax = _x - t.w_km / 2
+    t.ay = _y + max(u.h_km for u in _row) / 2
+    _x -= t.w_km + 110
 TERR_BY_CODE = {t.code: t for t in TERR}
 
 

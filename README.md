@@ -48,6 +48,8 @@ L'agent a fait le reste : trouver les jeux de données, les télécharger, les c
 | Dans le jeu | Dans la réalité |
 |---|---|
 | Terrain (plaines, prairies, collines, montagnes, neiges, marais, forêts) | Corine Land Cover 2018 (IGN) + modèle numérique de terrain |
+| Paysage et relief de chaque case (« Prairies et bocage · Collines ») | classes détaillées de Corine, écart-type des altitudes (règles reprises de [franceciv](https://mathieuastruc.com/franceciv/)) |
+| Fleuves, autoroutes, routes nationales, voies ferrées | IGN BD CARTO V5 (WFS Géoplateforme), Natural Earth |
 | 699 cités | les aires d'attraction des villes de l'INSEE (pôle d'emploi + couronne) ; ou, au choix, les 287 communes de plus de 30 000 hab. |
 | Outre-mer | Guadeloupe, Martinique, Guyane, La Réunion et Mayotte en cartouches, chacun dans sa projection officielle (UTM) et à sa propre échelle |
 | 🌾 Nourriture · ⚙️ Production · 🪙 Or · 🔬 Science · 🎭 Culture · ⛪ Foi | emplois agricoles et surfaces · industrie, BTP et MW installés · PIB (Eurostat) ventilé par emplois · cadres et étudiants · monuments, musées, tourisme · édifices religieux protégés |
@@ -71,14 +73,14 @@ Une soixantaine de jeux de données publics, presque tous ouverts sous Licence O
 |---|---|
 | Population, emploi, revenus, logement, diplômes, équipements | INSEE : dossier complet (recensement 2023, Filosofi, BTS, FLORES, BPE, état civil), aires d'attraction des villes, capacité touristique, séries historiques, fichier des prénoms, historique du Code officiel géographique |
 | Économie | URSSAF (emploi salarié par commune × APE), Eurostat (PIB par département), DGFiP (comptes individuels des communes 2025) |
-| Territoire | IGN Géoplateforme (Corine Land Cover), AWS Terrain Tiles, geo.api.gouv.fr, france-geojson |
+| Territoire | IGN Géoplateforme (Corine Land Cover, BD CARTO : cours d'eau, routes), AWS Terrain Tiles, Natural Earth (voies ferrées), geo.api.gouv.fr (communes, EPCI), france-geojson |
 | Climat et risques | Météo‑France (séries mensuelles 1950‑2025, ~4 400 stations), Géorisques GASPAR (catastrophes naturelles, PPRI, atlas des zones inondables), ASN/IRSN (radon) |
 | Élections | ministère de l'Intérieur via data.gouv.fr : « Données des élections agrégées » (bureau de vote, 1999‑2026), référendums 2000 et 2005 |
 | Logement | DVF (prix au m²), carte des loyers 2025, DPE (ADEME), cadastre (piscines), quartiers prioritaires (ANCT) |
 | Santé | DREES (accessibilité aux généralistes), FINESS (hôpitaux, EHPAD, pharmacies) |
 | Sécurité | SSMSI (délinquance enregistrée 2025), ONISR (accidents de la route 2023‑2025) |
 | Éducation, culture | Éducation nationale (IPS des écoles), MESR (étudiants), base Mérimée, fréquentation des musées, festivals |
-| Énergie, mobilité | ODRE (registre des installations électriques), Agence ORE (consommations), ARCEP (fibre), base IRVE, aménagements cyclables, SNCF, OurAirports, Data ES (équipements sportifs) |
+| Énergie, mobilité | ODRE (registre des installations électriques), Agence ORE (consommations), ARCEP (fibre), base IRVE, aménagements cyclables, SNCF, OurAirports + Eurostat (passagers des aéroports), INSEE (modes de transport domicile-travail, nouveaux arrivants), Data ES (équipements sportifs) |
 | Divers | Wikidata (UNESCO, parcs, cathédrales, ports, stations de ski), Agence Bio, Répertoire national des élus, programmes ANCT |
 
 La liste complète, avec un lien par source et la définition de chaque indicateur, est dans l'Almanach de l'application.
@@ -185,6 +187,7 @@ n'importe quel hébergeur. Liens directs utiles : `#mission=vacances`, `#lens=cl
 uv venv .venv && uv pip install --python .venv/bin/python \
   requests pandas numpy pillow pyproj shapely pyarrow scipy python-calamine dbfread
 .venv/bin/python pipeline/fetch.py          # télécharge les sources dans raw/ (~2 Go, non versionné)
+.venv/bin/python pipeline/fetch_bdcarto.py  # cours d'eau ≥ 15 m, autoroutes et nationales (IGN BD CARTO, WFS)
 .venv/bin/python pipeline/extract_insee.py  # 92 M de lignes INSEE -> build/insee_wide.parquet
 .venv/bin/python pipeline/build.py          # grille hex, terrain, cités, quartiers, merveilles -> web/data/*.json
 .venv/bin/python pipeline/elections.py      # scrutins 1999-2026 -> elections.json, elections_hex.json, communes.json

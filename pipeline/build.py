@@ -110,14 +110,18 @@ GNAMES = list(GROUPS)
 
 
 def landcover():
-    cache = os.path.join(BUILD, "landcover.npz")
+    cache = os.path.join(BUILD, "landcover2.npz")
+    codes = np.array(list(CLC.keys()))
+    M = np.zeros((len(codes), len(GNAMES)), np.int32)
+    for ci, c in enumerate(codes):
+        M[ci, GNAMES.index(GROUP_OF[c])] = 1
     if os.path.exists(cache):
         z = np.load(cache)
-        return z["keys"], z["counts"]
-    codes = np.array(list(CLC.keys()))
+        return z["keys"], z["codecounts"] @ M, z["codecounts"]
     pal = np.array(list(CLC.values()), float)
-    gidx = np.array([GNAMES.index(GROUP_OF[c]) for c in codes])
-    acc = defaultdict(lambda: np.zeros(len(GNAMES), np.int32))
+    gidx = np.arange(len(codes))          # accumulate per CLC code; groups are derived at the end
+    CI = {c: i for i, c in enumerate(codes)}
+    acc = defaultdict(lambda: np.zeros(len(codes), np.int32))
     TX0, TY0, TS, PX = 90000, 6030000, 600000, 2400
     for f in sorted(glob.glob(os.path.join(RAW, "clc", "clc_*.png"))):
         i, j = map(int, re.findall(r"clc_(\d)_(\d)", f)[0])
@@ -135,7 +139,7 @@ def landcover():
             d = ((ur[a:a + 20000, None, :] - pal[None]) ** 2).sum(-1)
             best[a:a + 20000] = d.argmin(1)
         g = gidx[best][inv]
-        g[alpha < 128] = GNAMES.index("none")
+        g[alpha < 128] = CI[0]
         res = TS / PX * step
         cols = np.tile(np.arange(w), h); rows = np.repeat(np.arange(h), w)
         x = TX0 + i * TS + (cols + 0.5) * res
@@ -159,8 +163,8 @@ def landcover():
         ur = np.stack([(uniq >> 16) & 255, (uniq >> 8) & 255, uniq & 255], 1).astype(float)
         best = ((ur[:, None, :] - pal[None]) ** 2).sum(-1).argmin(1)
         g = gidx[best][inv]
-        g[alpha < 128] = GNAMES.index("none")
-        g[g == GNAMES.index("glacier")] = GNAMES.index("wetland")  # no glaciers in the tropics: CLC DOM mangroves share the colour
+        g[alpha < 128] = CI[0]
+        g[g == CI[335]] = CI[411]  # no glaciers in the tropics: CLC DOM mangroves share the colour
         lon0, lat0, lon1, lat1 = t.bbox
         cols = np.tile(np.arange(w), h); rows = np.repeat(np.arange(h), w)
         lon = lon0 + (cols + 0.5) / w * (lon1 - lon0); lat = lat1 - (rows + 0.5) / h * (lat1 - lat0)
@@ -172,10 +176,10 @@ def landcover():
             acc[kk][gg] += n; domkeys.add(int(kk))
         print("  clc DROM", t.code, w, "x", h)
     keys = np.array(list(acc.keys()))
-    counts = np.stack([acc[k] for k in keys])
+    cc = np.stack([acc[k] for k in keys])
     dom = np.array([int(k) in domkeys for k in keys])
-    np.savez(cache, keys=keys, counts=counts, dom=dom)
-    return keys, counts
+    np.savez(cache, keys=keys, codecounts=cc, dom=dom)
+    return keys, cc @ M, cc
 
 
 def elevation():
@@ -230,6 +234,109 @@ def wd_points(name):
         d["qid"] = d["item"].rsplit("/", 1)[-1]
         out.append(d)
     return out
+
+
+def network_lines():
+    """Rivers, motorways/main roads and railways from Natural Earth 1:10m, in world km, simplified."""
+    import shapefile
+    boxes = [(-6.0, 41.2, 10.5, 51.4)] + [(t.bbox[0] - 0.2, t.bbox[1] - 0.2, t.bbox[2] + 0.2, t.bbox[3] + 0.2) for t in TERR]
+    def inbox(lon, lat):
+        return any(b[0] <= lon <= b[2] and b[1] <= lat <= b[3] for b in boxes)
+    def proj(pts, tol=1.2):
+        out = []
+        cur = []
+        for lon, lat in pts:
+            if not inbox(lon, lat):
+                if len(cur) > 1: out.append(cur)
+                cur = []; continue
+            X, Y = TO_L93.transform(lon, lat)
+            wx, wy = round((X - X0) / 1000, 1), round((Y1 - Y) / 1000, 1)
+            if cur and abs(wx - cur[-1][0]) + abs(wy - cur[-1][1]) < tol:
+                continue
+            if cur and abs(wx - cur[-1][0]) + abs(wy - cur[-1][1]) > 80:  # jump between territories
+                if len(cur) > 1: out.append(cur)
+                cur = []
+            cur.append((wx, wy))
+        if len(cur) > 1: out.append(cur)
+        return out
+    def read(name):
+        r = shapefile.Reader(os.path.join(RAW, "ne", name, name))
+        fields = [f[0] for f in r.fields[1:]]
+        for sr in r.iterShapeRecords():
+            rec = dict(zip(fields, sr.record))
+            pts = sr.shape.points; parts = list(sr.shape.parts) + [len(pts)]
+            for a, b in zip(parts[:-1], parts[1:]):
+                yield rec, pts[a:b]
+    rivers, roads, rail = [], [], []
+    seen = set()
+    bd = sorted(glob.glob(os.path.join(RAW, "bdcarto", "rivers_*.json")))
+    if bd:  # IGN BD CARTO: every river 15 m wide or more, merged per river and simplified
+        from shapely.geometry import LineString, MultiLineString
+        from shapely.ops import linemerge
+        groups = defaultdict(list)
+        for f in bd:
+            for ft in json.load(open(f))["features"]:
+                g = ft["geometry"]; pr = ft["properties"]
+                if not g: continue
+                parts = g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]
+                big = pr.get("classe_de_largeur") == "Plus de 50 m"
+                nm = (pr.get("cpx_toponyme_de_cours_d_eau") or "").split("/")[0]
+                for part in parts:
+                    a_ = np.array(part)[:, :2]
+                    X, Y = TO_L93.transform(a_[:, 0], a_[:, 1])
+                    groups[(nm, big)].append(list(zip((np.asarray(X) - X0) / 1000, (Y1 - np.asarray(Y)) / 1000)))
+        for (nm, big), segs in groups.items():
+            merged = linemerge(MultiLineString(segs))
+            lines_ = list(merged.geoms) if merged.geom_type == "MultiLineString" else [merged]
+            for ln in lines_:
+                ln = ln.simplify(0.9)
+                if ln.length < 3: continue
+                rivers.append({"n": nm, "r": 2 if big else 6, "p": [round(v, 1) for xy in ln.coords for v in xy]})
+        print(f"  BD CARTO rivers: {len(rivers)} polylines from {sum(len(v) for v in groups.values())} segments")
+    for name in ([] if bd else ("ne_10m_rivers_europe", "ne_10m_rivers_lake_centerlines")):
+        for rec, pts in read(name):
+            if rec.get("featurecla") not in ("River", "Lake Centerline", "Lake Centerline (Intermittent)", "River (Intermittent)"):
+                continue
+            key = (round(pts[0][0], 3), round(pts[0][1], 3), round(pts[-1][0], 3))
+            if key in seen: continue
+            seen.add(key)
+            for seg in proj(pts):
+                rivers.append({"n": rec.get("name_fr") or rec.get("name") or "", "r": int(rec.get("scalerank") or 10),
+                               "p": [v for xy in seg for v in xy]})
+    bdr = sorted(glob.glob(os.path.join(RAW, "bdcarto", "roads_*.json")))
+    if bdr:  # IGN BD CARTO: motorways (class 0) and national roads (class 1)
+        from shapely.geometry import MultiLineString
+        from shapely.ops import linemerge
+        for f in bdr:
+            for ft in json.load(open(f))["features"]:
+                g = ft["geometry"]; pr = ft["properties"]
+                if not g: continue
+                parts = g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]
+                segs = []
+                for part in parts:
+                    a_ = np.array(part)[:, :2]
+                    X, Y = TO_L93.transform(a_[:, 0], a_[:, 1])
+                    segs.append(list(zip((np.asarray(X) - X0) / 1000, (Y1 - np.asarray(Y)) / 1000)))
+                merged = linemerge(MultiLineString(segs))
+                for ln in (list(merged.geoms) if merged.geom_type == "MultiLineString" else [merged]):
+                    ln = ln.simplify(1.2)
+                    if ln.length < 2: continue
+                    roads.append({"c": 0 if pr.get("type_de_route") == "Autoroute" else 1, "n": pr.get("numero") or "",
+                                  "p": [round(v, 1) for xy in ln.coords for v in xy]})
+    for rec, pts in ([] if bdr else read("ne_10m_roads")):
+        typ = rec.get("type", "")
+        if typ not in ("Major Highway", "Secondary Highway", "Road"): continue
+        if rec.get("continent") not in ("Europe", "North America", "South America", "Africa"): continue
+        cls = 0 if (typ == "Major Highway" or int(rec.get("expressway") or 0) == 1) else 1
+        if cls == 1 and int(rec.get("scalerank") or 10) > 7: continue
+        for seg in proj(pts, 2.0):
+            roads.append({"c": cls, "p": [v for xy in seg for v in xy]})
+    for rec, pts in read("ne_10m_railroads"):
+        for seg in proj(pts, 2.0):
+            rail.append({"c": 0 if int(rec.get("mult_track") or 0) else 1, "p": [v for xy in seg for v in xy]})
+    print(f"  lines: {len(rivers)} rivers, {len(roads)} roads, {len(rail)} railways")
+    return {"rivers": rivers, "roads": roads, "rail": rail,
+            "src": "IGN BD CARTO V5 (cours d'eau de 15 m de large ou plus, autoroutes et routes nationales) ; Natural Earth 1:10m (voies ferrées)"}
 
 
 def main():
@@ -369,13 +476,13 @@ def main():
 
     # ------------------------------------------------------------- terrain
     print("landcover / elevation")
-    lk, lc = landcover()
+    lk, lc, lcc = landcover()
     lcdf = pd.DataFrame(lc, index=lk, columns=GNAMES)
     el = elevation()
     tot = lcdf.sum(1)
     land_px = tot - lcdf["sea"] - lcdf["none"]
     expect = (HEX_W ** 2 * SQ3 / 2) / (500 ** 2)
-    zdom = np.load(os.path.join(BUILD, "landcover.npz"))["dom"]
+    zdom = np.load(os.path.join(BUILD, "landcover2.npz"))["dom"]
     dom_lc = pd.Series(zdom, index=lk)
     denom_px = np.where(dom_lc.reindex(lcdf.index).fillna(False).values, tot.values, expect)
     land_keys = set(lcdf.index[(land_px / denom_px) >= 0.32])
@@ -446,6 +553,11 @@ def main():
     hx["dep"] = dep_top.reindex(hx.index)
     hx["aav"] = aav_top.reindex(hx.index)
     hx["name"] = top.nom.reindex(hx.index)
+    epc = pd.DataFrame(json.load(open(os.path.join(RAW, "communes_epci.json")))).set_index("code")
+    epci_names = {e["code"]: e["nom"] for e in json.load(open(os.path.join(RAW, "epcis.json")))}
+    hx["epci"] = [epc.codeEpci.get(c) if isinstance(c, str) else None for c in top.index.map(lambda k_: None).tolist()] if False else None
+    top_code = com.reset_index().sort_values("population", ascending=False).drop_duplicates("k").set_index("k")["code"]
+    hx["epci"] = top_code.reindex(hx.index).map(lambda c: epc.codeEpci.get(c) if isinstance(c, str) else None)
     from scipy.spatial import cKDTree  # noqa
     tree = cKDTree(com[["X", "Y"]].values)
     miss = hx.dep.isna()
@@ -492,6 +604,39 @@ def main():
     feature[(sh.urban > 0.30).values] = "urban"
     feature[(hx.terrain == "lake").values] = ""
     hx["feature"] = feature
+    # Landscape ("biome") of each hex from detailed CLC codes, and relief class from the elevation spread
+    codes_ = list(CLC.keys())
+    ccdf = pd.DataFrame(lcc, index=lk, columns=codes_).reindex(hx.index).fillna(0)
+    landc = [c for c in codes_ if c not in (0, 521, 522, 523)]
+    tot_ = ccdf[landc].sum(1).replace(0, np.nan)
+    shc = ccdf[landc].div(tot_, axis=0).fillna(0)
+    S_ = lambda cs: shc[[c for c in cs if c in shc]].sum(1)
+    built = S_([111, 112, 121, 122, 123, 124, 132, 133])
+    fam = pd.DataFrame({
+        "forest": S_([311, 312, 313]), "shrub": S_([322, 323, 324, 334]), "grass": S_([321, 333, 141, 142]),
+        "bocage": S_([231, 242, 243, 244]), "crops": S_([211, 212, 213, 221, 222, 223, 241]), "wet": S_([411, 412, 421, 422, 423]),
+        "rock": S_([331, 332, 131]), "ice": S_([335]), "lake": S_([511, 512])})
+    dom_ = fam.idxmax(axis=1)
+    cover = np.full(len(hx), "", object)
+    for i_, (k_, d_) in enumerate(dom_.items()):
+        if tot_.get(k_, np.nan) != tot_.get(k_, np.nan):   # no land pixel
+            # inside a DROM outline but outside Corine's coverage (interior of Guyane)
+            cover[i_] = "Forêt tropicale" if bool(el["dom"].get(k_, False)) else ""
+            continue
+        if built.get(k_, 0) >= 0.30:
+            cover[i_] = "Ville"
+        elif d_ == "forest":
+            f3 = {"Forêt de feuillus": shc.at[k_, 311], "Forêt de conifères": shc.at[k_, 312], "Forêt mélangée": shc.at[k_, 313]}
+            cover[i_] = max(f3, key=f3.get)
+        elif d_ == "crops":
+            v, o = shc.at[k_, 221], shc.at[k_, 222] + shc.at[k_, 223]
+            cover[i_] = "Vignobles" if v >= 0.4 * fam.at[k_, "crops"] else "Vergers et oliveraies" if o >= 0.4 * fam.at[k_, "crops"] else "Grandes cultures"
+        else:
+            cover[i_] = {"shrub": "Landes et maquis", "grass": "Pelouses et alpages", "bocage": "Prairies et bocage",
+                         "wet": "Zones humides", "rock": "Roche et sable", "ice": "Glaciers et neiges", "lake": "Lacs et étangs"}[d_]
+    hx["cover"] = cover
+    std_ = hx.elev_std.fillna(0)
+    hx["relief"] = np.select([hx.elev >= 2100, (std_ >= 170) | (hx.elev >= 1500), std_ >= 45], ["Sommets", "Montagnes", "Collines"], "Plaine")
     for c in ["urban", "forest", "farm", "vine", "orchard", "olive", "pasture", "arable", "wetland", "glacier", "natural", "water", "forest_c"]:
         hx["lc_" + c] = sh[c]
 
@@ -729,6 +874,18 @@ def main():
                             "unit": "MW", "gwh": round(e.gwh / 1e6) if e.gwh else None, "units": int(e.n)})
     # airports
     ap = pd.read_csv(os.path.join(RAW, "airports.csv"), dtype=str)
+    AIR_PAX, AIR_YEAR = {}, None
+    pp_ = os.path.join(RAW, "eurostat_avia_paoa.json")
+    if os.path.exists(pp_):
+        d_ = json.load(open(pp_))
+        gi = d_["dimension"]["rep_airp"]["category"]["index"]; ti = d_["dimension"]["time"]["category"]["index"]
+        nt = len(ti); last = max(ti, key=lambda y: ti[y])
+        AIR_YEAR = int(last)
+        for code_, i_ in gi.items():
+            for y_ in sorted(ti, key=lambda y: -ti[y]):
+                v_ = d_["value"].get(str(i_ * nt + ti[y_]))
+                if v_:
+                    AIR_PAX[code_.split("_", 1)[1]] = v_; break
     ap = ap[(ap.iso_country == "FR") & ap.type.isin(["large_airport", "medium_airport"]) & (ap.scheduled_service == "yes")]
     for _, a_ in ap.iterrows():
         lon, lat = float(a_.longitude_deg), float(a_.latitude_deg)
@@ -736,8 +893,9 @@ def main():
             continue
         q, r = place(lon, lat)
         if key(q, r) in kset:
+            pax = AIR_PAX.get(a_.ident)
             wonders.append({"kind": "airport", "name": a_["name"], "q": q, "r": r, "iata": a_.iata_code if isinstance(a_.iata_code, str) else None,
-                            "big": a_.type == "large_airport"})
+                            "big": a_.type == "large_airport" or (pax or 0) >= 5e6, **({"value": int(pax), "unit": "passagers/an", "year": AIR_YEAR} if pax else {})})
     # stations
     gf = pd.read_csv(os.path.join(RAW, "gares_freq.csv"), sep=";", dtype=str)
     gcol = [c for c in gf.columns if c.startswith("total_voyageurs_2") and "non" not in c][-1]
@@ -882,6 +1040,8 @@ def main():
     }
     nd = {"dens": 0, "income": 0, "pop": 0, "beds": 0, "mh": 0, "faith": 0, "castle": 0, "mw": 0, "renew": 0, "jobs": 0, "gdp": 0,
           "elev": 0, "rail": 0, "students": 0, "museum": 0, "jobratio": 2, "catnat": 1, "flood": 1, "drought": 1}
+    epci_list = sorted({e for e in hx.epci if isinstance(e, str) and e in epci_names})
+    epci_set = set(epci_list)
     cells = {
         "q": hx.q.astype(int).tolist(), "r": hx.r.astype(int).tolist(),
         "terrain": hx.terrain.tolist(), "feature": hx.feature.tolist(), "coast": hx.coast.astype(int).tolist(),
@@ -889,6 +1049,8 @@ def main():
         "name": [n if isinstance(n, str) else None for n in hx.name],
         "elev_max": [clean(v, 0) for v in hx.elev_max], "res": [res.get(k, []) for k in hx.index],
         "terr": [t_ or "" for t_ in hx.terr],
+        "cover": hx.cover.tolist(), "relief": hx.relief.tolist(),
+        "epci": [epci_list.index(e) if isinstance(e, str) and e in epci_set else -1 for e in hx.epci],
     }
     for yk in Y:
         cells["y_" + yk] = hx["y_" + yk].astype(int).tolist()
@@ -913,7 +1075,7 @@ def main():
     def wx_of(k):
         q_, r_ = k // 10000, k % 10000 - 5000
         return (hex_center(q_, r_)[0] - X0) / 1000
-    col_right = max(f[2] for f in frames_) + 25  # the inset column, west of Brittany
+    col_right = max(frame(t)[2] for t in TERR if t.place[0] == "column") + 25  # the Atlantic inset column, west of Brittany
     # metropolitan neighbours (Spain, Portugal, UK…) never enter the inset column; overseas neighbours
     # (Suriname, Brazil, Dominica…) only inside their own inset
     fk = [k for k, row in el[(el.elev > 3)].iterrows() if k not in kset
@@ -924,6 +1086,8 @@ def main():
     dist, _ = lt.query(np.c_[np.array(fq) + np.array(fr_) / 2, np.array(fr_) * SQ3 / 2])
     foreign = [[q, r, int(round(d))] for q, r, d in zip(fq, fr_, dist) if d <= 22]
     print("  foreign hexes:", len(foreign))
+    lines = network_lines()
+    jdump("lines.json", lines)
     meta = {
         "hex": {"w": HEX_W, "size": S, "x0": X0, "y1": Y1, "orientation": "pointy"},
         "national": {k_: clean(v, 1) if not isinstance(v, (dict, str)) else v for k_, v in nat.items()},
@@ -932,6 +1096,7 @@ def main():
         "built": pd.Timestamp.now().strftime("%Y-%m-%d"),
         "foreign": foreign,
         "territories": geo_meta(),
+        "epci": [epci_names[e] for e in epci_list],
     }
     jdump("meta.json", meta)
     jdump("cells.json", {"cells": cells, "lenses": lenses})

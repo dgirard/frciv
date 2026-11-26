@@ -300,6 +300,21 @@ def main():
     K.add("bio", "Agriculture biologique", "Agriculture", "🥕", f"Part de la surface agricole utile cultivée en bio ({bio.date_mesure.max()[:4]}).",
           "Agence Bio / Ecolab", bg.numerateur, bg.denominateur, mult=100, fmt="pct", pal="green")
 
+    # ================================================================== déplacements domicile-travail & arrivées (INSEE RP 2023)
+    print("navettes / migrations")
+    trs = ["tr_none", "tr_walk", "tr_bike", "tr_moto", "tr_car", "tr_public"]
+    tr_tot = icom[trs].sum(axis=1, min_count=1)
+    for id_, col, name, ic, desc, pal in [
+        ("mob_car", "tr_car", "Voiture pour aller travailler", "🚗", "Part des actifs occupés qui vont travailler principalement en voiture, camion ou fourgonnette.", "fire"),
+        ("mob_public", "tr_public", "Transports en commun", "🚇", "Part des actifs occupés qui vont travailler principalement en transports en commun.", "blue"),
+        ("mob_bike", "tr_bike", "Vélo pour aller travailler", "🚲", "Part des actifs occupés qui vont travailler principalement à vélo (y compris électrique).", "green"),
+        ("mob_walk", "tr_walk", "Marche pour aller travailler", "🚶", "Part des actifs occupés qui vont travailler principalement à pied.", "green")]:
+        K.add(id_, name, "Mobilité", ic, desc, "INSEE, recensement 2023 (navettes)", icom[col], tr_tot, mult=100, fmt="pct", pal=pal)
+    K.add("work_local", "Travaillent dans leur commune", "Mobilité", "🏠", "Part des actifs occupés qui travaillent dans leur commune de résidence.",
+          "INSEE, recensement 2023 (navettes)", icom.work_same, icom.work_same + icom.work_other, mult=100, fmt="pct", pal="purple")
+    K.add("newcomers", "Nouveaux arrivants", "Mobilité", "📦", "Part des habitants qui vivaient un an plus tôt dans une autre région, dans un autre DROM ou à l'étranger.",
+          "INSEE, recensement 2023 (migrations résidentielles)", icom.mig_otherreg + icom.mig_dom + icom.mig_abroad, icom.pop1p, mult=100, fmt="pct", pal="seq")
+
     # ================================================================== programmes de l'État
     print("programmes")
     pvd = pd.read_csv(os.path.join(X2, "pvd.csv"), dtype=str)
