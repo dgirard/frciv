@@ -17,7 +17,9 @@ RAW, BUILD, OUT = (os.path.join(ROOT, d) for d in ("raw", "build", "web/data"))
 os.makedirs(OUT, exist_ok=True)
 Image.MAX_IMAGE_PIXELS = None
 
-TO_L93 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geo import TO_L93, TERR, frame, mag_of_world, keep_dept, meta as geo_meta  # noqa: E402  (pseudo Lambert-93 with DROM insets)
 
 # ---------------------------------------------------------------- hex grid --
 HEX_W = 10_000.0                 # flat-to-flat width in metres (pointy-top hexes)
@@ -144,9 +146,35 @@ def landcover():
         for kk, gg, n in df.itertuples(index=False):
             acc[kk][gg] += n
         print("  clc tile", f, len(uniq), "colours")
+    domkeys = set()
+    for t in TERR:
+        f = os.path.join(RAW, "clc_dom", f"{t.code}.png")
+        if not os.path.exists(f):
+            continue
+        im = np.asarray(Image.open(f).convert("RGBA"))
+        h, w = im.shape[:2]
+        rgb = im[..., :3].reshape(-1, 3).astype(np.int32); alpha = im[..., 3].reshape(-1)
+        packed = (rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2]
+        uniq, inv = np.unique(packed, return_inverse=True)
+        ur = np.stack([(uniq >> 16) & 255, (uniq >> 8) & 255, uniq & 255], 1).astype(float)
+        best = ((ur[:, None, :] - pal[None]) ** 2).sum(-1).argmin(1)
+        g = gidx[best][inv]
+        g[alpha < 128] = GNAMES.index("none")
+        g[g == GNAMES.index("glacier")] = GNAMES.index("wetland")  # no glaciers in the tropics: CLC DOM mangroves share the colour
+        lon0, lat0, lon1, lat1 = t.bbox
+        cols = np.tile(np.arange(w), h); rows = np.repeat(np.arange(h), w)
+        lon = lon0 + (cols + 0.5) / w * (lon1 - lon0); lat = lat1 - (rows + 0.5) / h * (lat1 - lat0)
+        X, Y = TO_L93.transform(lon, lat)
+        q, r = to_hex(X, Y)
+        k = q * 10000 + r + 5000
+        df = pd.DataFrame({"k": k, "g": g}).value_counts().reset_index(name="n")
+        for kk, gg, n in df.itertuples(index=False):
+            acc[kk][gg] += n; domkeys.add(int(kk))
+        print("  clc DROM", t.code, w, "x", h)
     keys = np.array(list(acc.keys()))
     counts = np.stack([acc[k] for k in keys])
-    np.savez(cache, keys=keys, counts=counts)
+    dom = np.array([int(k) in domkeys for k in keys])
+    np.savez(cache, keys=keys, counts=counts, dom=dom)
     return keys, counts
 
 
@@ -155,25 +183,35 @@ def elevation():
     if os.path.exists(cache):
         return pd.read_parquet(cache)
     frames = []
-    for f in sorted(glob.glob(os.path.join(RAW, "terrarium", "7_*.png"))):
-        _, x, y = map(int, re.findall(r"(\d+)_(\d+)_(\d+)", os.path.basename(f))[0])
+    for f in sorted(glob.glob(os.path.join(RAW, "terrarium", "*_*_*.png"))):
+        zz, x, y = map(int, re.findall(r"(\d+)_(\d+)_(\d+)", os.path.basename(f))[0])
         a = np.asarray(Image.open(f).convert("RGB")).astype(float)
         e = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
-        n = 2 ** 7
+        n = 2 ** zz
         cols, rows = np.meshgrid(np.arange(256), np.arange(256))
         lon = (x + (cols + 0.5) / 256) / n * 360 - 180
         lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (y + (rows + 0.5) / 256) / n))))
         X, Y = TO_L93.transform(lon.ravel(), lat.ravel())
         q, r = to_hex(X, Y)
-        frames.append(pd.DataFrame({"k": q * 10000 + r + 5000, "e": e.ravel()}))
+        frames.append(pd.DataFrame({"k": q * 10000 + r + 5000, "e": e.ravel(), "dom": int(zz != 7)}))
     df = pd.concat(frames)
+    # a DROM tile wins over the coarse metropolitan tiles on keys they share (insets drawn over the ocean)
+    domk = set(df.k[df.dom == 1])
+    df = df[(df.dom == 1) | ~df.k.isin(domk)]
     g = df.groupby("k")["e"].agg(["mean", "max", "min", "std"])
     g.columns = ["elev", "elev_max", "elev_min", "elev_std"]
+    g["dom"] = g.index.isin(domk)
     g.to_parquet(cache)
     return g
 
 
 # --------------------------------------------------------------- helpers --
+def in_scope(lon, lat):
+    if -5.5 < lon < 10 and 41.2 < lat < 51.3:
+        return True
+    return any(t.bbox[0] <= lon <= t.bbox[2] and t.bbox[1] <= lat <= t.bbox[3] for t in TERR)
+
+
 def wd_points(name):
     out = []
     for b in json.load(open(os.path.join(RAW, name)))["results"]["bindings"]:
@@ -181,7 +219,7 @@ def wd_points(name):
         if not m:
             continue
         lon, lat = float(m.group(1)), float(m.group(2))
-        if not (-5.5 < lon < 10 and 41.2 < lat < 51.3):
+        if not in_scope(lon, lat):
             continue
         d = {k: v["value"] for k, v in b.items()}
         d["lon"], d["lat"] = lon, lat
@@ -194,7 +232,7 @@ def main():
     # ------------------------------------------------------------ communes
     print("communes")
     com = pd.DataFrame(json.load(open(os.path.join(RAW, "communes.json"))))
-    com = com[(com.codeDepartement.str.len() == 2) & (com.codeDepartement < "97") & com.centre.notna()].copy()
+    com = com[com.codeDepartement.map(keep_dept) & com.centre.notna()].copy()
     com["lon"] = com.centre.map(lambda c: c["coordinates"][0])
     com["lat"] = com.centre.map(lambda c: c["coordinates"][1])
     com["X"], com["Y"] = TO_L93.transform(com.lon.values, com.lat.values)
@@ -207,7 +245,11 @@ def main():
     iaav = ins[ins.GEO_OBJECT == "AAV2020"].set_index("GEO")
     idep = ins[ins.GEO_OBJECT == "DEP"].set_index("GEO")
     ireg = ins[ins.GEO_OBJECT == "REG"].set_index("GEO")
-    ifr = ins[(ins.GEO_OBJECT == "FRANCE") & (ins.GEO == "FM")].iloc[0]
+    ifr = ins[(ins.GEO_OBJECT == "FRANCE") & (ins.GEO == "F")].iloc[0].copy()
+    ifm = ins[(ins.GEO_OBJECT == "FRANCE") & (ins.GEO == "FM")].iloc[0]
+    for k_ in ifr.index:
+        if pd.isna(ifr[k_]):
+            ifr[k_] = ifm[k_]
     num_cols = [c for c in icom.columns if c not in ("GEO_OBJECT", "label")]
     com = com.join(icom[num_cols], how="left")
 
@@ -297,6 +339,8 @@ def main():
     # ------------------------------------------------------------- GDP (Eurostat NUTS3)
     print("gdp")
     dept_geo = json.load(open(os.path.join(RAW, "depts.geojson")))
+    dom_geo = json.load(open(os.path.join(RAW, "departements-avec-outre-mer.geojson")))
+    dept_geo["features"] += [f for f in dom_geo["features"] if f["properties"]["code"] in {t.code for t in TERR}]
     dep_names = {f["properties"]["code"]: f["properties"]["nom"] for f in dept_geo["features"]}
     def eurostat(fn):
         d = json.load(open(os.path.join(RAW, fn)))
@@ -327,8 +371,43 @@ def main():
     tot = lcdf.sum(1)
     land_px = tot - lcdf["sea"] - lcdf["none"]
     expect = (HEX_W ** 2 * SQ3 / 2) / (500 ** 2)
-    land_keys = set(lcdf.index[(land_px / expect) >= 0.32])
+    zdom = np.load(os.path.join(BUILD, "landcover.npz"))["dom"]
+    dom_lc = pd.Series(zdom, index=lk)
+    denom_px = np.where(dom_lc.reindex(lcdf.index).fillna(False).values, tot.values, expect)
+    land_keys = set(lcdf.index[(land_px / denom_px) >= 0.32])
     land_keys |= set(com.k[(com.population.fillna(0) > 0)].unique())
+    # DROM: every hex whose centre lies inside the département outline is land (Corine DOM only covers
+    # the coastal strip of Guyane); where Corine has no pixel, the hex is tropical forest
+    from shapely.geometry import shape, Point
+    from shapely.prepared import prep
+    dom_geo_ = json.load(open(os.path.join(RAW, "departements-avec-outre-mer.geojson")))
+    for f in dom_geo_["features"]:
+        code = f["properties"]["code"]
+        if code not in {t.code for t in TERR}:
+            continue
+        geom = shape(f["geometry"])
+        polys = list(geom.geoms) if geom.geom_type == "MultiPolygon" else [geom]
+        from shapely.geometry import Polygon, MultiPolygon
+        pp = []
+        for pg in polys:
+            ring = np.array(pg.exterior.coords)
+            X_, Y_ = TO_L93.transform(ring[:, 0], ring[:, 1])
+            pp.append(Polygon(np.c_[X_, Y_]))
+        P = prep(MultiPolygon(pp))
+        cand = [k for k in el.index[el["dom"]]]
+        added = 0
+        for k in cand:
+            q_, r_ = k // 10000, k % 10000 - 5000
+            x_, y_ = hex_center(q_, r_)
+            if P.contains(Point(x_, y_)):
+                if k not in land_keys:
+                    added += 1
+                land_keys.add(k)
+                if k not in lcdf.index:
+                    lcdf.loc[k] = 0
+                if lcdf.loc[k, [c for c in GNAMES if c not in ("sea", "none")]].sum() == 0:
+                    lcdf.loc[k, "forest_b"] = 100
+        print(f"  {code}: +{added} hexes from the département outline")
     # drop specks far from mainland coverage (e.g. clipped edges): keep keys inside grid bounds
     keys = sorted(land_keys)
     print("  land hexes:", len(keys))
@@ -400,7 +479,7 @@ def main():
     terrain[(sh.wetland + sh.saltmarsh > 0.25).values] = "marsh"
     terrain[((hx.elev > 520) | (relief > 450)).values] = "hills"
     terrain[((hx.elev > 1250) | ((relief > 1200) & (hx.elev > 900))).values] = "mountain"
-    terrain[((sh.glacier > 0.08) | (hx.elev_max > 3300)).values] = "snow"
+    terrain[(((sh.glacier > 0.08) | (hx.elev_max > 3300)) & (hx.elev > 1200)).values] = "snow"
     terrain[(sh.water > 0.45).values] = "lake"
     hx["terrain"] = terrain
     feature = np.full(len(hx), "", object)
@@ -649,7 +728,7 @@ def main():
     ap = ap[(ap.iso_country == "FR") & ap.type.isin(["large_airport", "medium_airport"]) & (ap.scheduled_service == "yes")]
     for _, a_ in ap.iterrows():
         lon, lat = float(a_.longitude_deg), float(a_.latitude_deg)
-        if not (-5.5 < lon < 10 and 41.2 < lat < 51.3):
+        if not in_scope(lon, lat):
             continue
         q, r = place(lon, lat)
         if key(q, r) in kset:
@@ -711,6 +790,11 @@ def main():
                 d[col] = clean(v, 1 if col in ("poverty",) else 0)
         cm = com[com.dep == code]
         d["reg"] = cm.codeRegion.iloc[0] if len(cm) else None
+        for col_ in ("area_km2", "jobs"):  # INSEE has no département row for Mayotte: sum its communes
+            if not d.get(col_) and len(cm) and col_ in cm:
+                d[col_] = clean(cm[col_].sum(), 0) or None
+        if not d.get("pop") and len(cm):
+            d["pop"] = clean(max(cm["pop"].sum(), cm.population.sum()), 0)
         for col in ["hotel_rooms", "camp_places", "mh", "mh_faith", "mh_castle", "museum_visits", "students", "cn_catnat", "cn_flood", "cn_drought"]:
             d[col] = clean(cm[col].sum(), 0)
         d["gdp"] = clean(dep_gdp.get(code), 0)
@@ -726,6 +810,8 @@ def main():
         depts.append(d)
     regions = []
     rg = json.load(open(os.path.join(RAW, "regions.geojson")))
+    rg_dom = json.load(open(os.path.join(RAW, "regions-avec-outre-mer.geojson")))
+    rg["features"] += [f for f in rg_dom["features"] if f["properties"]["code"] in {t.reg for t in TERR}]
     for f in rg["features"]:
         code = f["properties"]["code"]
         d = {"code": code, "name": f["properties"]["nom"]}
@@ -758,7 +844,9 @@ def main():
 
     # ------------------------------------------------------------- write hex table (columnar)
     print("write")
-    hx["dens"] = hx.population / (HEX_W ** 2 * SQ3 / 2 / 1e6)
+    wx_, wy_ = (hx.X - X0) / 1000, (Y1 - hx.Y) / 1000
+    hx["mag"], hx["terr"] = mag_of_world(wx_.values, wy_.values)
+    hx["dens"] = hx.population / (HEX_W ** 2 * SQ3 / 2 / 1e6 / hx["mag"] ** 2)
     def ratio(a, b, mult=100, nd=1):
         return (hx[a] / hx[b].replace(0, np.nan) * mult)
     lens_cols = {
@@ -796,6 +884,7 @@ def main():
         "dep": hx.dep.tolist(), "reg": hx.reg.tolist(), "aav": [a if isinstance(a, str) else None for a in hx.aav],
         "name": [n if isinstance(n, str) else None for n in hx.name],
         "elev_max": [clean(v, 0) for v in hx.elev_max], "res": [res.get(k, []) for k in hx.index],
+        "terr": [t_ or "" for t_ in hx.terr],
     }
     for yk in Y:
         cells["y_" + yk] = hx["y_" + yk].astype(int).tolist()
@@ -803,7 +892,12 @@ def main():
     lenses = {k_: [clean(v, nd.get(k_, 1)) for v in s_.reindex(hx.index)] for k_, s_ in lens_cols.items()}
 
     # foreign land: hexes outside France whose mean elevation is above sea level
-    fk = [k for k in el.index[(el.elev > 3)] if k not in kset]
+    frames_ = [frame(t) for t in TERR]
+    def in_frames(k):
+        q_, r_ = k // 10000, k % 10000 - 5000
+        x_, y_ = hex_center(q_, r_); wx, wy = (x_ - X0) / 1000, (Y1 - y_) / 1000
+        return any(f[0] <= wx <= f[2] and f[1] <= wy <= f[3] for f in frames_)
+    fk = [k for k, row in el[(el.elev > 3)].iterrows() if k not in kset and (bool(row["dom"]) == in_frames(k))]
     fq = [int(k // 10000) for k in fk]; fr_ = [int(k % 10000 - 5000) for k in fk]
     from scipy.spatial import cKDTree as _T
     lt = _T(np.c_[hx.q + hx.r / 2, hx.r * SQ3 / 2])
@@ -817,6 +911,7 @@ def main():
         "na38": na_lab,
         "built": pd.Timestamp.now().strftime("%Y-%m-%d"),
         "foreign": foreign,
+        "territories": geo_meta(),
     }
     jdump("meta.json", meta)
     jdump("cells.json", {"cells": cells, "lenses": lenses})

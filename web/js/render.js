@@ -152,6 +152,7 @@ export function draw() {
   // sea
   c.fillStyle = "#17324f"; c.fillRect(0, 0, S.w, S.h);
   drawWaves(c, R);
+  drawFrames(c, false);
   const [wx0, wy0] = toWorld(-R * 2, -R * 2), [wx1, wy1] = toWorld(S.w + R * 2, S.h + R * 2);
   const vis = (x, y) => x > wx0 && x < wx1 && y > wy0 && y < wy1;
   const RR = R + 0.6;
@@ -228,10 +229,32 @@ export function draw() {
   drawHighlight(c, R, vis);
   S.wonderBoxes = [];
   if (S.showWonders) drawWonders(c, R, vis);
+  drawFrames(c, true);
   drawBanners(c, R, L);
   S.pinBoxes = [];
   if (L && !L.cat && L.iMax >= 0) drawPins(c, R, L);
   drawMini();
+}
+
+// Overseas insets ("cartouches"): a framed box with the territory name and its real hex size.
+function drawFrames(c, labels) {
+  for (const t of W.terr || []) {
+    const [x0, y0, x1, y1] = t.frame;
+    const [a, b] = toScreen(x0, y0), [d, e] = toScreen(x1, y1);
+    if (d < 0 || a > S.w || e < 0 || b > S.h) continue;
+    if (!labels) {
+      c.fillStyle = "rgba(10,26,44,.55)"; c.fillRect(a, b, d - a, e - b);
+      c.strokeStyle = "rgba(240,216,150,.55)"; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.strokeRect(a, b, d - a, e - b); c.setLineDash([]);
+    } else {
+      const fs = Math.max(11, Math.min(16, (d - a) / 14));
+      c.font = `700 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = "left"; c.textBaseline = "top";
+      const label = t.name, sub = `cases de ${String(t.hex_km).replace(".", ",")} km · ×${String(t.mag).replace(".", ",")}`;
+      const w = Math.max(c.measureText(label).width, 0) + 12;
+      c.fillStyle = "rgba(12,18,26,.85)"; c.fillRect(a + 4, b + 4, Math.max(w, fs * 7.5), fs * 2.4);
+      c.fillStyle = "#f6dc8c"; c.fillText(label, a + 10, b + 7);
+      c.font = `${fs * 0.72}px system-ui,sans-serif`; c.fillStyle = "#b6aa92"; c.fillText(sub, a + 10, b + 7 + fs * 1.15);
+    }
+  }
 }
 
 function drawWaves(c, R) {
@@ -584,6 +607,8 @@ function buildMini() {
   const R = W.R * sc + 0.4;
   m.fillStyle = "#3a3d36";
   for (const [q, r] of W.foreign) { const p = hexToWorld(q, r); m.beginPath(); hexPath(m, p.x * sc + mm.ox, p.y * sc + mm.oy, R); m.fill(); }
+  m.strokeStyle = "rgba(240,216,150,.5)"; m.lineWidth = 1;
+  for (const t of W.terr || []) { const [x0, y0, x1, y1] = t.frame; m.strokeRect(x0 * sc + mm.ox, y0 * sc + mm.oy, (x1 - x0) * sc, (y1 - y0) * sc); }
   for (let i = 0; i < W.n; i++) {
     m.beginPath(); hexPath(m, W.x[i] * sc + mm.ox, W.y[i] * sc + mm.oy, R);
     m.fillStyle = terrainCol[i]; m.fill();

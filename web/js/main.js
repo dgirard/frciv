@@ -19,8 +19,11 @@ function loop() {
 const MIN_S = 0.45, MAX_S = 40;
 function fit() {
   const b = W.bounds, top = 48;
-  S.cam.x = (b.x0 + b.x1) / 2; S.cam.y = (b.y0 + b.y1) / 2 - 12;
-  S.cam.s = Math.min(S.w / (b.x1 - b.x0), (S.h - top - 70) / (b.y1 - b.y0)) * 0.98;
+  // keep the map clear of the floating menu when it is open on a large screen
+  const left = document.body.classList.contains("fab-open") && innerWidth > 820 ? 290 : 0;
+  S.cam.s = Math.min((S.w - left) / (b.x1 - b.x0), (S.h - top - 70) / (b.y1 - b.y0)) * 0.98;
+  S.cam.x = (b.x0 + b.x1) / 2 - left / 2 / S.cam.s;
+  S.cam.y = (b.y0 + b.y1) / 2 - 12 / S.cam.s;
 }
 function zoomAt(sx, sy, f) {
   const [wx, wy] = toWorld(sx, sy);
@@ -260,6 +263,7 @@ async function main() {
   UI.buildTopbar(); UI.buildLensDock(); UI.initSearch();
   initInput();
   initHelp(app);
+  if (!location.hash.includes("v=")) fit(); // re-frame now that the floating menu state is known
   $("help-banner-keys").onclick = openHelp;
   readHash();
   $("loading").hidden = true;

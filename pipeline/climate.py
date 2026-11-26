@@ -21,6 +21,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from extra2 import Catalog, TR  # noqa: E402
+from geo import keep_dept, terr_of_lonlat  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW, OUT = os.path.join(ROOT, "raw"), os.path.join(ROOT, "web/data")
@@ -40,7 +41,7 @@ def main():
     hdep = np.array(cells["cells"]["dep"])
 
     geo = pd.DataFrame(json.load(open(os.path.join(RAW, "communes.json")))).set_index("code")
-    geo = geo[(geo.codeDepartement.str.len() == 2) & (geo.codeDepartement < "97") & geo.centre.notna()].copy()
+    geo = geo[geo.codeDepartement.map(keep_dept) & geo.centre.notna()].copy()
     geo["X"], geo["Y"] = TR.transform(geo.centre.map(lambda c: c["coordinates"][0]).values, geo.centre.map(lambda c: c["coordinates"][1]).values)
     px, py = geo.X - X0, Y1 - geo.Y
     qf = (math.sqrt(3) / 3 * px - py / 3) / S; rf = (2 / 3 * py) / S; sf = -qf - rf
@@ -127,13 +128,26 @@ def main():
 
     big_xy = np.c_[geo.loc[big_ok, "X"].values, geo.loc[big_ok, "Y"].values]
 
-    def interp(series, x, y, k=6):
-        s_ = series.dropna()
-        s_ = s_[s_.index.isin(st.index)]
-        tree = cKDTree(st.loc[s_.index, ["X", "Y"]].values)
-        d, ii = tree.query(np.c_[x, y], k=min(k, len(s_)))
-        w = 1 / np.maximum(d, 2000) ** 2
-        return (s_.values[ii] * w).sum(1) / w.sum(1), len(s_)
+    st["terr"] = terr_of_lonlat(st.LON.values, st.LAT.values)
+    hterr = np.array(cells["cells"].get("terr", [""] * n), dtype=object)
+    cterr = np.array([d if len(d) == 3 else "" for d in geo.loc[big_ok, "dep"]], dtype=object)
+
+    def interp(series, x, y, tt, k=6):
+        """IDW between stations of the same territory only."""
+        s_all = series.dropna()
+        s_all = s_all[s_all.index.isin(st.index)]
+        x = np.asarray(x, float); y = np.asarray(y, float); out = np.full(len(x), np.nan)
+        for code in set(tt):
+            m = tt == code
+            s_ = s_all[st.loc[s_all.index, "terr"].values == code]
+            if len(s_) == 0:
+                continue
+            kk = min(k, len(s_))
+            d, ii = cKDTree(st.loc[s_.index, ["X", "Y"]].values).query(np.c_[x[m], y[m]], k=kk)
+            d = d.reshape(-1, kk); ii = ii.reshape(-1, kk)
+            w = 1 / np.maximum(d, 2000) ** 2
+            out[m] = (s_.values[ii] * w).sum(1) / w.sum(1)
+        return out, len(s_all)
 
     META = [
         ("clim_ampl", "Amplitude thermique annuelle", "↕️", "Écart moyen entre le mois le plus chaud et le mois le plus froid de l'année (normale 1991‑2020) : faible au bord de la mer, fort à l'intérieur des terres et en montagne. C'est le « gradient » de température dans l'année.", "temp", "fire"),
@@ -150,11 +164,11 @@ def main():
         ("clim_rain_d", "Évolution des pluies", "💧", "Cumul annuel moyen 2016‑2025 comparé à 1971‑1980, en %.", "dpct", "div"),
     ]
     for id_, name, ic, desc, fmt, pal in META:
-        hv, nst = interp(stats[id_], hX, hY)
-        cv, _ = interp(stats[id_], big_xy[:, 0], big_xy[:, 1])
+        hv, nst = interp(stats[id_], hX, hY, hterr)
+        cv, _ = interp(stats[id_], big_xy[:, 0], big_xy[:, 1], cterr)
         dv = pd.Series(hv).groupby(hdep).mean()
         desc2 = desc + f" Interpolé entre {nst} stations."
-        K.add_hex_field(id_, hv, dict(zip(big_ok, cv)), dv.to_dict(), float(np.mean(hv)), name=name, g="Climat", ic=ic, desc=desc2,
+        K.add_hex_field(id_, hv, dict(zip(big_ok, cv)), dv.to_dict(), float(np.nanmean(hv[hterr == ""])), name=name, g="Climat", ic=ic, desc=desc2,
                         src="Météo‑France, données climatologiques mensuelles 1950‑2025", fmt=fmt, pal=pal, log=False, clip=None, nd=1)
 
     # ------------------------------------------------------------ floods (GASPAR)

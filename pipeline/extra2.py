@@ -19,7 +19,9 @@ from scipy.spatial import cKDTree
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW, OUT = os.path.join(ROOT, "raw"), os.path.join(ROOT, "web/data")
 X2 = os.path.join(RAW, "extra2")
-TR = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geo import TO_L93 as TR, keep_dept, terr_of_lonlat  # noqa: E402  (pseudo Lambert-93 with DROM insets)
 
 
 def num(s):
@@ -86,7 +88,7 @@ class Catalog:
 def main():
     # ------------------------------------------------------------------ geography
     geo = pd.DataFrame(json.load(open(os.path.join(RAW, "communes.json")))).set_index("code")
-    geo = geo[(geo.codeDepartement.str.len() == 2) & (geo.codeDepartement < "97") & geo.centre.notna()].copy()
+    geo = geo[geo.codeDepartement.map(keep_dept) & geo.centre.notna()].copy()
     cells = json.load(open(os.path.join(OUT, "cells.json")))
     meta = json.load(open(os.path.join(OUT, "meta.json")))
     S, X0, Y1 = meta["hex"]["size"], meta["hex"]["x0"], meta["hex"]["y1"]
@@ -155,31 +157,45 @@ def main():
     hX, hY = X0 + hx[:, 0], Y1 - hx[:, 1]
     # hex elevation from the build (lens 'elev')
     helev = np.array([v if v is not None else 0 for v in cells["lenses"]["elev"]], float)
-    def interp(var, x, y, z=None, lapse=0.0, k=6):
-        s_ = norms[var]
-        sx, sy = TR.transform(st.loc[s_.index, "LON"].values, st.loc[s_.index, "LAT"].values)
-        tree = cKDTree(np.c_[sx, sy])
-        d, ii = tree.query(np.c_[x, y], k=k)
-        w = 1 / np.maximum(d, 2000) ** 2
-        vals = s_.values[ii]
-        if lapse and z is not None:
-            salt = st.loc[s_.index, "ALTI"].values[ii]
-            vals = vals + lapse * (z[:, None] - salt)
-        return (vals * w).sum(1) / w.sum(1)
+    st_terr = pd.Series(terr_of_lonlat(st.LON.values, st.LAT.values), index=st.index)
+
+    def interp(var, x, y, z=None, lapse=0.0, k=6, tt=None):
+        """IDW between stations of the same territory only (metropolitan France, or one DROM)."""
+        s_all = norms[var]
+        x = np.asarray(x, float); y = np.asarray(y, float)
+        tt = np.full(len(x), "", dtype=object) if tt is None else np.asarray(tt, dtype=object)
+        out = np.full(len(x), np.nan)
+        for code in set(tt):
+            m = tt == code
+            s_ = s_all[st_terr.reindex(s_all.index).values == code]
+            if len(s_) == 0:
+                continue
+            sx, sy = TR.transform(st.loc[s_.index, "LON"].values, st.loc[s_.index, "LAT"].values)
+            kk = min(k, len(s_))
+            d, ii = cKDTree(np.c_[sx, sy]).query(np.c_[x[m], y[m]], k=kk)
+            d = d.reshape(-1, kk); ii = ii.reshape(-1, kk)
+            w = 1 / np.maximum(d, 2000) ** 2
+            vals = s_.values[ii]
+            if lapse and z is not None:
+                vals = vals + lapse * (np.asarray(z, float)[m][:, None] - st.loc[s_.index, "ALTI"].values[ii])
+            out[m] = (vals * w).sum(1) / w.sum(1)
+        return out
     big_ok = [c for c in big if c in geo.index]
     cx, cy = geo.loc[big_ok, "X"].values, geo.loc[big_ok, "Y"].values
     calt = np.array([helev[int(h)] if h is not None and not pd.isna(h) else 0 for h in geo.loc[big_ok, "hex"]])
     dep_of_hex = np.array(cells["cells"]["dep"])
+    hterr = np.array(cells["cells"].get("terr", [""] * n), dtype=object)
+    cterr = np.array([d if len(d) == 3 else "" for d in geo.loc[big_ok, "dep"]], dtype=object)
     for var, id_, name, ic, desc, fmt, pal, lapse, scale in [
         ("TM", "clim_temp", "Température moyenne", "🌡", "Température moyenne annuelle, normale 1991‑2020 interpolée entre stations Météo‑France (pondération inverse de la distance, correction d'altitude de −6,5 °C/km).", "temp", "fire", -0.0065, 1),
         ("RR", "clim_rain", "Précipitations", "🌧", "Cumul annuel moyen de précipitations, 1991‑2020.", "mm", "blue", 0, 1),
         ("INST", "clim_sun", "Ensoleillement", "☀️", "Durée annuelle moyenne d'ensoleillement, 1991‑2020 (stations équipées seulement, interpolation plus lâche).", "h", "fire", 0, 1 / 60),
         ("NBJGELEE", "clim_frost", "Jours de gel", "❄️", "Nombre moyen de jours de gel par an (température minimale ≤ 0 °C), 1991‑2020.", "d0", "blue", 0, 1),
         ("NBJTX30", "clim_hot", "Jours de forte chaleur", "🥵", "Nombre moyen de jours par an où la température maximale atteint 30 °C, 1991‑2020.", "d0", "fire", 0, 1)]:
-        hv = interp(var, hX, hY, helev, lapse) * scale
-        cv = interp(var, cx, cy, calt, lapse) * scale
+        hv = interp(var, hX, hY, helev, lapse, tt=hterr) * scale
+        cv = interp(var, cx, cy, calt, lapse, tt=cterr) * scale
         dv = pd.Series(hv).groupby(dep_of_hex).mean()
-        K.add_hex_field(id_, hv, dict(zip(big_ok, cv)), dv.to_dict(), float(np.mean(hv)), name=name, g="Climat", ic=ic, desc=desc,
+        K.add_hex_field(id_, hv, dict(zip(big_ok, cv)), dv.to_dict(), float(np.nanmean(hv[hterr == ""])), name=name, g="Climat", ic=ic, desc=desc,
                         src="Météo‑France, données climatologiques mensuelles", fmt=fmt, pal=pal, log=False, clip=None, nd=1)
 
     # ================================================================== santé
@@ -194,6 +210,7 @@ def main():
     fi = fi[fi[0] == "structureet"]
     fi["code"] = fi[13].str.zfill(2).str[-2:] + fi[12].str.zfill(3)
     fi.loc[fi[13].isin(["2A", "2B"]), "code"] = fi[13] + fi[12].str.zfill(3)
+    fi.loc[fi[13].isin(["9A", "9B", "9C", "9D", "9F"]), "code"] = "97" + fi[12].str.zfill(3)
     lab = fi[19].fillna("")
     hosp = fi[lab.str.contains(r"Centre Hospitalier|Hospitalier|Clinique|Etablissement de Soins|Lutte contre le Cancer|Hôpital", case=False, regex=True)]
     ehpad = fi[fi[18] == "500"]
@@ -208,7 +225,7 @@ def main():
     print("finances")
     cc = pd.read_csv(os.path.join(X2, "comptes_communes.csv"), sep=";", dtype=str)
     d3 = cc.dep.str.zfill(3)
-    cc["code"] = np.where(d3.str[1:].isin(["2A", "2B"]), d3.str[1:], d3.str[1:]) + cc.icom.str.zfill(3)
+    cc["code"] = np.where(d3.isin(["101", "102", "103", "104", "106"]), "97" + cc.icom.str.zfill(3), d3.str[1:] + cc.icom.str.zfill(3))
     cc["code"] = cc.code.map(cur)
     for c_ in ["pop1", "charge", "dette", "perso", "pfb", "tfb", "caf", "equip", "prod"]:
         cc[c_] = num(cc[c_])

@@ -1,6 +1,7 @@
 # frciv — la France comme une carte de jeu de stratégie
 
-> La France métropolitaine dessinée comme une partie de *4X* : 6 600 hexagones de 10 km, 682 cités, des merveilles,
+> La France dessinée comme une partie de *4X* : la métropole en 6 600 hexagones de 10 km, les cinq départements d'outre-mer
+> en cartouches, 699 cités, des merveilles,
 > des ressources, plus de 80 « lentilles »… et derrière chaque pixel, une donnée publique réelle.
 
 ```bash
@@ -47,7 +48,8 @@ L'agent a fait le reste : trouver les jeux de données, les télécharger, les c
 | Dans le jeu | Dans la réalité |
 |---|---|
 | Terrain (plaines, prairies, collines, montagnes, neiges, marais, forêts) | Corine Land Cover 2018 (IGN) + modèle numérique de terrain |
-| 682 cités | les aires d'attraction des villes de l'INSEE (pôle d'emploi + couronne) ; ou, au choix, les 268 communes de plus de 30 000 hab. |
+| 699 cités | les aires d'attraction des villes de l'INSEE (pôle d'emploi + couronne) ; ou, au choix, les 287 communes de plus de 30 000 hab. |
+| Outre-mer | Guadeloupe, Martinique, Guyane, La Réunion et Mayotte en cartouches, chacun dans sa projection officielle (UTM) et à sa propre échelle |
 | 🌾 Nourriture · ⚙️ Production · 🪙 Or · 🔬 Science · 🎭 Culture · ⛪ Foi | emplois agricoles et surfaces · industrie, BTP et MW installés · PIB (Eurostat) ventilé par emplois · cadres et étudiants · monuments, musées, tourisme · édifices religieux protégés |
 | Citoyens | les emplois par catégorie sociale (« ici, 1 emploi sur 3 est occupé par un cadre, contre 1 sur 5 en France ») |
 | Quartiers et spécialités | les secteurs surreprésentés (URSSAF) : Toulouse aéronautique, Grenoble semi-conducteurs, Montbéliard automobile, Cognac spiritueux, Clermont pneumatique, Oyonnax plasturgie… |
@@ -163,7 +165,7 @@ pour une question, générée à la demande, partageable par un lien.
 - **Ajouter une mission** : un objet dans le tableau `MISSIONS` de `web/js/help.js` (titre, question, étapes = lentilles).
 - **Faire la même chose ailleurs** : une autre région, un autre pays, une entreprise. La recette est la même :
   une question, des sources ouvertes, une grille commune, un almanach.
-- **Pistes ouvertes** : les DROM, les rivières et le réseau ferré, la qualité de l'air, les régionales et
+- **Pistes ouvertes** : les collectivités d'outre-mer, les rivières et le réseau ferré, la qualité de l'air, les régionales et
   départementales, un mode « ma commune dans le temps », un déploiement public (GitHub Pages, Cloudflare Pages).
 
 ---
@@ -213,6 +215,7 @@ pipeline/            Python : téléchargement, extraction, réconciliation sur 
   build.py           grille hexagonale Lambert-93, terrain, cités, quartiers, merveilles, ressources
   elections.py       familles politiques, agrégation commune/département/hexagone
   extra.py           immobilier, sécurité, écoles, élus, accidents, fibre, radon, QPV, festivals, prénoms
+  geo.py             géographie partagée : pseudo Lambert-93 qui place les DROM en cartouches sur la même grille
   extra2.py          catalogue générique d'indicateurs (classe Catalog)
   climate.py         séries Météo-France 1950-2025, inondations
 web/                 client statique, JavaScript sans dépendance
@@ -227,7 +230,8 @@ serve.py             petit serveur local sans cache
 
 ## Limites connues
 
-- France métropolitaine seulement ; les DROM ne sont pas sur la grille.
+- Les cinq DROM sont en cartouches à des échelles différentes (cases de 2,5 km à Mayotte, 3,3 à 4 km aux Antilles et à La Réunion, 15 km en Guyane) : comparez des taux, pas des totaux par case. Les collectivités d'outre-mer (Saint-Pierre-et-Miquelon, Saint-Martin, Saint-Barthélemy, Polynésie, Nouvelle-Calédonie, Wallis-et-Futuna) ne sont pas cartographiées : la plupart des sources INSEE ne les couvrent pas.
+- Outre-mer : Corine ne couvre que la bande côtière de la Guyane (intérieur classé en forêt d'après le contour du département), Météo-France ne publie pas de série mensuelle pour Mayotte, Filosofi ne publie pas de revenus communaux en Martinique, en Guyane et à Mayotte.
 - Une commune est rattachée à une seule case (celle de son centroïde) ; le PIB par commune est une ventilation, pas une mesure.
 - Corine est lu à travers le rendu WMS de l'IGN puis reclassé couleur par couleur : seuils prudents sur les ressources.
 - Le climat est interpolé entre stations ; l'ensoleillement ne repose que sur ~120 stations.

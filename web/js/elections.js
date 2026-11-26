@@ -1,5 +1,5 @@
 // Election results: evolution charts for a geography, detail of one election, and election lenses.
-import { W, fmt, esc } from "./data.js";
+import { W, fmt, esc, fillDom } from "./data.js";
 
 export const TYPE_LABEL = { pres: "Présidentielles", legi: "Législatives", euro: "Européennes", muni: "Municipales", refe: "Référendums" };
 const NUANCE_LABEL = {
@@ -160,6 +160,7 @@ export function electionLens(id) {
       }
     }
   }
+  if (gran !== "dep") fillDom(vals);
   W.lens[id] = vals;
   const fam = W.famById.get(m);
   const mlabel = m === "lead" ? "Famille en tête" : m === "abst" ? "Abstention" : m === "OUI" ? "Oui" : fam?.name;

@@ -13,8 +13,11 @@ from collections import defaultdict
 
 import numpy as np
 import pandas as pd
-from pyproj import Transformer
+from pyproj import Transformer  # noqa: F401
 
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geo import TO_L93, ELECTION_DEPT, keep_dept, TERR, terr_of_lonlat  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW, BUILD, OUT = (os.path.join(ROOT, d) for d in ("raw", "build", "web/data"))
 EL = os.path.join(RAW, "elections")
@@ -140,7 +143,9 @@ def main():
     cov = cand.assign(ok=cand.fam.notna() * cand.voix).groupby("id_election")[["ok", "voix"]].sum()
     print((cov.ok / cov.voix * 100).round(1).to_string())
 
-    metro = lambda s: s.str.len().eq(2) & (s < "97")
+    for df_ in (cand, gen):  # overseas départements: ZA..ZM -> 971..976
+        df_["code_departement"] = df_.code_departement.replace(ELECTION_DEPT)
+    metro = lambda s: s.map(keep_dept)
     cand = cand[metro(cand.code_departement)]
     gen = gen[metro(gen.code_departement)]
 
@@ -160,9 +165,10 @@ def main():
                     p = p[:k] + [";".join(p[k:k + len(p) - n + 1])] + p[k + len(p) - n + 1:]
                 rows.append(dict(zip(cols, p)))
         r = pd.DataFrame(rows)
-        r = r[r.dep.str.len() == 2]
-        r = r[r.dep.str.match(r"^(\d\d|2A|2B)$") & (r.dep < "97")]
-        r["com"] = (r.dep + r.com.str.zfill(3).str[-3:]).map(norm_com)
+        r["dep"] = r.dep.replace(ELECTION_DEPT)
+        r = r[r.dep.map(keep_dept)]
+        r["com"] = np.where(r.dep.str.len() == 3, "97" + r.com.str.zfill(3).str[-3:], r.dep + r.com.str.zfill(3).str[-3:])
+        r["com"] = r.com.map(norm_com)
         for c in ("ins", "vot", "exp", "voix"):
             r[c] = pd.to_numeric(r[c], errors="coerce").fillna(0).astype(int)
         g = r.drop_duplicates(["com", "bv"])[["com", "dep", "ins", "vot", "exp"]].rename(columns={"ins": "inscrits", "vot": "votants", "exp": "exprimes", "dep": "code_departement"})
@@ -179,7 +185,7 @@ def main():
     ins = pd.read_parquet(os.path.join(BUILD, "insee_wide.parquet"))
     icom = ins[ins.GEO_OBJECT == "COM"].set_index("GEO")
     geo = pd.DataFrame(json.load(open(os.path.join(RAW, "communes.json")))).set_index("code")
-    geo = geo[(geo.codeDepartement.str.len() == 2) & (geo.codeDepartement < "97")]
+    geo = geo[geo.codeDepartement.map(keep_dept)]
     big = icom[(icom["pop"] >= 30000) & icom.index.isin(geo.index)].sort_values("pop", ascending=False)
     print("communes >= 30k:", len(big))
     # old commune codes -> current ones (mergers since 1999), from the INSEE COG movements file
@@ -250,7 +256,7 @@ def main():
     cells = json.load(open(os.path.join(OUT, "cells.json")))["cells"]
     meta = json.load(open(os.path.join(OUT, "meta.json")))
     S = meta["hex"]["size"]; X0 = meta["hex"]["x0"]; Y1 = meta["hex"]["y1"]
-    tr = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
+    tr = TO_L93  # pseudo Lambert-93: DROM land in their insets
     geo["lon"] = geo.centre.map(lambda c: c["coordinates"][0] if isinstance(c, dict) else np.nan)
     geo["lat"] = geo.centre.map(lambda c: c["coordinates"][1] if isinstance(c, dict) else np.nan)
     geo = geo.dropna(subset=["lon"])

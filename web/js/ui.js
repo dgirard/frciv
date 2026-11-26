@@ -279,7 +279,8 @@ export function showHex(i) {
     `${TERRAIN[t]?.name ?? t}${f ? " · " + FEATURE[f] : ""} · <span class="linkish" data-dept="${W.c.dep[i]}">${esc(deptName(W.c.dep[i]))}</span>`,
     owner ? `<span class="tag linkish" data-city="${owner.id}">Territoire de ${esc(shortName(owner.name))}</span>` : `<span class="tag">Hors aire d'attraction</span>`)
     + (ws ? sec("Sur cette case", `<div class="wlist">${ws}</div>`) : "")
-    + sec("Terrain", kv([["Altitude moyenne", `${fmt.int(L.elev[i])} m`], ["Point culminant", `${fmt.int(W.c.elev_max[i])} m`]]) + lc)
+    + sec("Terrain", kv([["Altitude moyenne", `${fmt.int(L.elev[i])} m`], ["Point culminant", `${fmt.int(W.c.elev_max[i])} m`],
+        W.terrByCode.get(W.c.terr?.[i]) ? ["Taille réelle de la case", `${String(W.terrByCode.get(W.c.terr[i]).hex_km).replace(".", ",")} km (cartouche agrandi ×${String(W.terrByCode.get(W.c.terr[i]).mag).replace(".", ",")})`] : null]) + lc)
     + (res ? sec("Ressources", `<div class="chips">${res}</div>`) : "")
     + (!(L.pop[i] > 0) ? `<div class="sec"><div class="callout">🏔️ <b>Zone naturelle presque inhabitée</b> : aucune commune n'a son centre sur cette case, donc pas de chiffres de population, d'emploi ou de revenus. Le climat et le relief restent mesurés.</div></div>`
       + sec("Climat", kv(W.cat.indicators.filter((m) => m.g === "Climat").slice(0, 8).map((m) => lensRow(m.id))))
@@ -377,7 +378,8 @@ export function hideTooltip() { $("tooltip").hidden = true; }
 export function hexTooltip(i) {
   const t = W.c.terrain[i], f = W.c.feature[i];
   const owner = W.c.aav[i] ? W.cityById.get(W.c.aav[i]) : null;
-  let h = `<b>${esc(W.c.name[i] || "")}</b> <span class="tt-sub">${esc(deptName(W.c.dep[i]))}</span><div class="tt-sub">${TERRAIN[t]?.name}${f ? " · " + FEATURE[f] : ""} · ${fmt.int(W.lens.elev[i])} m${owner ? " · " + esc(shortName(owner.name)) : ""}</div>`;
+  const tz = W.terrByCode.get(W.c.terr?.[i]);
+  let h = `<b>${esc(W.c.name[i] || "")}</b> <span class="tt-sub">${esc(deptName(W.c.dep[i]))}${tz ? ` · case de ${String(tz.hex_km).replace(".", ",")} km` : ""}</span><div class="tt-sub">${TERRAIN[t]?.name}${f ? " · " + FEATURE[f] : ""} · ${fmt.int(W.lens.elev[i])} m${owner ? " · " + esc(shortName(owner.name)) : ""}</div>`;
   if (W.c.res[i].length) h += `<div>${W.c.res[i].map((r) => RES[r].e + " " + RES[r].n).join(" · ")}</div>`;
   if (S.lens) {
     const L = byId.get(S.lens);
@@ -443,7 +445,7 @@ export function updateLensUI() {
     else body = `<div class="ld">Couleur = aire d'attraction dominante. Gris : communes hors attraction des villes.</div>`;
   } else {
     const natRef = L.natRef ?? natLensRef(L.id);
-    body = `<div class="ramp" style="background:${L.gradient}"></div><div class="ticks">${L.ticks.filter((_, k) => k % 2 === 0).map((v) => `<span>${L.f(v)}</span>`).join("")}</div>${natRef != null ? `<div class="src">Référence France métropolitaine : <b>${L.f(natRef)}</b></div>` : ""}`;
+    body = `<div class="ramp" style="background:${L.gradient}"></div><div class="ticks">${L.ticks.filter((_, k) => k % 2 === 0).map((v) => `<span>${L.f(v)}</span>`).join("")}</div>${natRef != null ? `<div class="src">Référence France (métropole et outre-mer) : <b>${L.f(natRef)}</b></div>` : ""}`;
   }
   lg.innerHTML = `<div class="lt"><span>${L.ic} ${L.name}</span><button class="icon-btn" id="lg-close" aria-label="Fermer la lentille">✕</button></div><div class="kid">💡 <b>En clair :</b> ${esc(kidText(L))}</div>${body}<details class="ld-more"><summary>Définition exacte et source</summary><div class="ld">${L.desc}</div><div class="src">Source : ${L.src}</div></details>`;
   lg.hidden = false;

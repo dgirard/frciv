@@ -21,6 +21,9 @@ import numpy as np
 import pandas as pd
 from pyproj import Transformer
 
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geo import TO_L93, ELECTION_DEPT, keep_dept, TERR, terr_of_lonlat  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW, OUT = os.path.join(ROOT, "raw"), os.path.join(ROOT, "web/data")
 X_ = os.path.join(RAW, "extra")
@@ -33,11 +36,11 @@ def num(s):
 def main():
     # ---------------------------------------------------------- geography
     geo = pd.DataFrame(json.load(open(os.path.join(RAW, "communes.json")))).set_index("code")
-    geo = geo[(geo.codeDepartement.str.len() == 2) & (geo.codeDepartement < "97") & geo.centre.notna()]
+    geo = geo[geo.codeDepartement.map(keep_dept) & geo.centre.notna()]
     cells = json.load(open(os.path.join(OUT, "cells.json")))["cells"]
     meta = json.load(open(os.path.join(OUT, "meta.json")))
     S, X0, Y1 = meta["hex"]["size"], meta["hex"]["x0"], meta["hex"]["y1"]
-    tr = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
+    tr = TO_L93
     X, Y = tr.transform(geo.centre.map(lambda c: c["coordinates"][0]).values, geo.centre.map(lambda c: c["coordinates"][1]).values)
     px, py = X - X0, Y1 - Y
     qf = (math.sqrt(3) / 3 * px - py / 3) / S; rf = (2 / 3 * py) / S; sf = -qf - rf

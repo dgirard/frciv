@@ -21,11 +21,28 @@ export async function loadWorld() {
   W.regions = depts.regions;
   W.borders = borders;
   W.nat = meta.national;
+  W.terr = meta.territories || [];
+  W.terrByCode = new Map(W.terr.map((t) => [t.code, t]));
   W.communes = communes;
   Object.assign(W.lens, extraLenses);
   // generic indicator catalogue (pipeline/extra2.py)
   W.cat = catalog;
   for (const ind of catalog.indicators) W.lens[ind.id] = catalog.hex[ind.id];
+  // Overseas insets: their hexes are small (2.5-15 km) so most hold no commune centre. For rates
+  // (not totals), an empty overseas hex takes the value of the nearest populated hex of the same territory.
+  W.domDonor = new Int32Array(W.n).fill(-1);
+  const terr = W.c.terr || [];
+  const donors = {};
+  for (let i = 0; i < W.n; i++) if (terr[i] && W.lens.pop[i] > 0) (donors[terr[i]] ||= []).push(i);
+  for (let i = 0; i < W.n; i++) {
+    if (!terr[i] || W.lens.pop[i] > 0) continue;
+    let best = -1, bd = Infinity;
+    for (const j of donors[terr[i]] || []) { const d = (W.c.q[i] - W.c.q[j]) ** 2 + (W.c.r[i] - W.c.r[j]) ** 2 + (W.c.q[i] - W.c.q[j]) * (W.c.r[i] - W.c.r[j]); if (d < bd) { bd = d; best = j; } }
+    W.domDonor[i] = best;
+  }
+  const COUNTS = new Set(["pop", "jobs", "gdp", "mh", "faith", "castle", "beds", "mw", "renew", "students", "museum", "rail", "qpv", "fest", "acc_n",
+    ...catalog.indicators.filter((m) => m.sum).map((m) => m.id)]);
+  for (const [id, vals] of Object.entries(W.lens)) if (!COUNTS.has(id) && Array.isArray(vals)) fillDom(vals);
   for (const d of depts.depts) d.cat = catalog.depts[d.code] || {};
   for (const c of communes) { c.cat = catalog.communes[c.code] || {}; c.flags = catalog.flags[c.code] || []; }
   W.xnat = extra.nat;
@@ -119,6 +136,12 @@ export async function loadWorld() {
   return W;
 }
 
+export function fillDom(vals) {
+  if (!W.domDonor) return vals;
+  for (let i = 0; i < vals.length; i++) if (vals[i] == null && W.domDonor[i] >= 0) vals[i] = vals[W.domDonor[i]];
+  return vals;
+}
+
 export const NEIGH = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export const hk = (q, r) => q * 10000 + r;
 
@@ -165,6 +188,7 @@ export function pct(a, b) { return a != null && b ? (100 * a) / b : null; }
 export const REGION_COLORS = {
   "11": "#3b63c9", "24": "#c99a3a", "27": "#9c3d58", "28": "#2e8b6a", "32": "#d0603c", "44": "#7b62b8",
   "52": "#3a9db3", "53": "#e8e2d0", "75": "#cf7b2e", "76": "#c23a3a", "84": "#4f8f3a", "93": "#d8b83c", "94": "#8b5a2b",
+  "01": "#e05a9c", "02": "#2fb3a0", "03": "#6aa84f", "04": "#e6913a", "06": "#9b6fd6",
 };
 export const REGION_INK = { "53": "#1b1b1b", "93": "#1b1b1b", "24": "#1b1b1b" };
 
