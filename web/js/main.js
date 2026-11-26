@@ -4,6 +4,11 @@ import { byId, QUICK, registerCatalog, registerCategories } from "./lenses.js";
 import { ensureHex, electionLens } from "./elections.js";
 import * as UI from "./ui.js";
 import { initModals, openPedia, openExplorer, openAdvisors, openHelp, closeModal, openDuel } from "./modals.js";
+// layers stored in the URL (calques) as a compact list of the ones that are ON
+const LAYERS = { res: "showRes", rdt: "showYields", merv: "showWonders", front: "showBorders", reseaux: "showNet" };
+const DEFAULT_ON = ["res", "merv", "front", "reseaux"];
+const urlExtra = {};   // mission, ouvert (modal)
+let applyingHash = false;
 import { initHelp } from "./help.js";
 
 const $ = (id) => document.getElementById(id);
@@ -103,11 +108,24 @@ function scheduleHash() {
     if (S.lens) p.set("lens", S.lens);
     if (S.sel) p.set("sel", `${S.sel.type}:${S.sel.id}`);
     if (S.cityMode === "com") p.set("villes", "communes");
-    history.replaceState(null, "", "#" + p.toString());
+    const on = Object.entries(LAYERS).filter(([, k]) => k && S[k]).map(([n]) => n);
+    if (on.join(",") !== DEFAULT_ON.join(",")) p.set("calques", on.join(",") || "aucun");
+    for (const [k, v] of Object.entries(urlExtra)) if (v) p.set(k, v);
+    const h = "#" + p.toString().replace(/%3A/g, ":").replace(/%2C/g, ",");
+    if (h !== location.hash) { lastHash = h; history.replaceState(null, "", h); }
   }, 250);
 }
+let lastHash = "";
+function setUrlState(k, v) { urlExtra[k] = v || null; if (!applyingHash) scheduleHash(); }
 function readHash() {
+  applyingHash = true;
   const p = new URLSearchParams(location.hash.slice(1));
+  const cal = p.get("calques");
+  if (cal) {
+    const on = new Set(cal === "aucun" ? [] : cal.split(","));
+    for (const [n, k] of Object.entries(LAYERS)) if (k) { S[k] = on.has(n); const btn = { showRes: "btn-res", showYields: "btn-yields", showWonders: "btn-wonders", showBorders: "btn-borders", showNet: "btn-net" }[k]; $(btn)?.classList.toggle("on", S[k]); }
+  }
+  urlExtra.mission = p.get("mission"); urlExtra.ouvert = p.get("ouvert");
   const v = p.get("v");
   if (v) { const [x, y, s] = v.split(",").map(Number); if ([x, y, s].every(isFinite)) Object.assign(S.cam, { x, y, s }); }
   if (p.get("villes") === "communes") { S.cityMode = "com"; $("btn-citymode").textContent = "🏘 Communes ≥ 30 000"; $("btn-citymode").classList.add("active"); }
@@ -120,6 +138,22 @@ function readHash() {
     if (type === "commune" && W.communeByCode.has(id)) { S.cityMode = "com"; select({ type, id }); }
     if ((type === "hex" || type === "wonder") && isFinite(+id)) select({ type, id: +id });
   }
+  const ov = p.get("ouvert");
+  if (ov) {
+    const [kind, ...a] = ov.split(":");
+    if (kind === "explorateur") openExplorer(a[0] || "dept", { x: a[1], y: a[2], log: a[3] === "log" });
+    else if (kind === "almanach") openPedia(a.join(":") || undefined);
+    else if (kind === "conseillers") openAdvisors();
+    else if (kind === "duel") openDuel(a[0], a[1]);
+  }
+  applyingHash = false;
+  redraw();
+}
+
+function toast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 2600);
 }
 
 // ---------------------------------------------------------------- picking
@@ -205,7 +239,7 @@ function initInput() {
   const toggles = { "btn-res": "showRes", "btn-yields": "showYields", "btn-wonders": "showWonders", "btn-borders": "showBorders", "btn-net": "showNet" };
   for (const [id, k] of Object.entries(toggles)) {
     $(id).classList.toggle("on", S[k]);
-    $(id).addEventListener("click", () => { S[k] = !S[k]; $(id).classList.toggle("on", S[k]); redraw(); });
+    $(id).addEventListener("click", () => { S[k] = !S[k]; $(id).classList.toggle("on", S[k]); redraw(); scheduleHash(); });
   }
   const cm = $("btn-citymode");
   const syncCM = () => { cm.textContent = S.cityMode === "com" ? "🏘 Communes ≥ 30 000" : "🏙 Aires urbaines"; cm.classList.toggle("active", S.cityMode === "com"); };
@@ -260,7 +294,7 @@ async function main() {
   initRender($("map"), $("minimap"));
   resize(); fit();
   const app = {
-    redraw, select, setLens, flyTo, fit: () => { fit(); redraw(); scheduleHash(); },
+    redraw, select, setLens, flyTo, fit: () => { fit(); redraw(); scheduleHash(); }, setUrlState,
     openExplorer, openDuel,
     highlightDept: (code) => { if (code) select({ type: "dept", id: code }, true); },
     highlightCity: (id) => { if (id) select({ type: "city", id }, true); },
@@ -273,6 +307,14 @@ async function main() {
   if (!location.hash.includes("v=")) fit(); // re-frame now that the floating menu state is known
   $("help-banner-keys").onclick = openHelp;
   readHash();
+  // a hash pasted into the address bar (same tab) is applied too
+  addEventListener("hashchange", () => { if (location.hash !== lastHash) { lastHash = location.hash; readHash(); } });
+  $("btn-share").onclick = async () => {
+    scheduleHash();
+    await new Promise((r) => setTimeout(r, 300));
+    try { await navigator.clipboard.writeText(location.href); toast("🔗 Lien copié : il rouvre exactement cette vue"); }
+    catch { prompt("Copiez ce lien :", location.href); }
+  };
   $("loading").hidden = true;
   loop();
 }

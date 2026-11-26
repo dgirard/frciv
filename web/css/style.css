@@ -451,3 +451,4 @@ body.mini-off #minimap-wrap { opacity: 0; pointer-events: none; }
   body.fab-open.panel-open #btn-citymode { font-size: 0; padding: 0 9px; }
   body.fab-open.panel-open #btn-citymode::first-letter { font-size: 14px; }
 }
+.toast { position: fixed; z-index: 60; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: #0b1320; border: 1px solid #d4af37; color: #f8fafc; box-shadow: var(--shadow); font-size: 14px; }

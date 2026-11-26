@@ -15,6 +15,7 @@ const HELP = {
   "btn-tour": ["▶ Visite express", "Six étapes pour découvrir les commandes de la carte, avec un projecteur.", ""],
   "btn-guide": ["🧭 Guide", "Le point de départ : ce qu'on trouve sur la carte, une visite guidée et des missions toutes prêtes.", "G"],
   "btn-personas": ["🎯 Missions", "Choisis ce que tu veux faire (trouver où vivre, préparer des vacances, comprendre les élections…) : la carte se règle toute seule et te propose les bonnes étapes.", "M"],
+  "btn-share": ["🔗 Partager", "Copie un lien qui rouvre exactement ce que tu vois : la carte, le zoom, la lentille, la ville ouverte, la mission, l'Explorateur…", ""],
   "btn-duel": ["⚔️ Duel de villes", "Compare deux villes comme des cartes à jouer : habitants, soleil, monuments, prix… Une couronne 👑 pour la gagnante de chaque ligne.", "D"],
   "btn-surprise": ["🎲 Surprends-moi", "Tire un record de France au hasard (le plus haut, le plus pluvieux, le plus de châteaux…) et y emmène la carte.", "S"],
   "btn-advisors": ["🎖 Conseillers", "Des personnages lisent les données et te racontent ce qu'il y a de remarquable : les villes qui grandissent, les records…", "A"],
@@ -123,8 +124,8 @@ export const MISSIONS = [
     cityMode: "com", focusSearch: true, steps: [["dens", "Du monde autour de chez moi ?"], ["fin_dette", "Les finances de la mairie"], ["ips", "Les écoles"], ["apl_mg", "Les médecins"], ["mh", "Les trésors historiques"]] },
 ];
 
-let mission = null, step = 0;
-export function startMission(id) {
+let mission = null, step = 0, missionStartedOnce = false;
+export function startMission(id, atStep = 0) {
   const m = MISSIONS.find((x) => x.id === id);
   if (!m) return;
   closeOverlay();
@@ -134,15 +135,17 @@ export function startMission(id) {
   cm.textContent = S.cityMode === "com" ? "🏘 Communes ≥ 30 000" : "🏙 Aires urbaines"; cm.classList.toggle("active", S.cityMode === "com");
   if (m.wonders != null) { S.showWonders = m.wonders; $("btn-wonders").classList.toggle("on", S.showWonders); }
   if (m.res != null) { S.showRes = m.res; $("btn-res").classList.toggle("on", S.showRes); }
-  app.select(null);
-  app.fit();
+  const fromLink = new URLSearchParams(location.hash.slice(1)).has("v") && !missionStartedOnce;
+  missionStartedOnce = true;
+  if (!fromLink) { app.select(null); app.fit(); }   // a shared link keeps its own view and selection
   document.body.classList.add("mission-on");
-  goStep(0);
+  goStep(atStep);
   if (m.focusSearch) setTimeout(() => $("search-input").focus(), 300);
   store.set("frciv-mission", id);
 }
 async function goStep(k) {
   step = Math.max(0, Math.min(mission.steps.length - 1, k));
+  app.setUrlState?.("mission", `${mission.id}:${step + 1}`);
   await app.setLens(mission.steps[step][0]);
   renderMissionBar();
   if (mission.record) { const L = byId.get(mission.steps[step][0]); if (L?.iMax >= 0) app.select({ type: "hex", id: L.iMax }, true); }
@@ -164,7 +167,7 @@ function renderMissionBar() {
   $("mb-next").onclick = () => { if (step === mission.steps.length - 1) endMission(); else goStep(step + 1); };
   $("mb-close").onclick = endMission;
 }
-function endMission() { mission = null; document.body.classList.remove("mission-on"); renderMissionBar(); }
+function endMission() { mission = null; app.setUrlState?.("mission", null); document.body.classList.remove("mission-on"); renderMissionBar(); }
 export function missionActive() { return !!mission; }
 
 // ------------------------------------------------------------------ floating menu
@@ -410,6 +413,6 @@ export function initHelp(a) {
     else if (e.key === "?") { toggleHelpMode(); e.stopImmediatePropagation(); }
   }, true);
   const p = new URLSearchParams(location.hash.slice(1));
-  if (p.get("mission")) startMission(p.get("mission"));
+  if (p.get("mission")) { const [mid, st] = p.get("mission").split(":"); startMission(mid, Math.max(0, (+st || 1) - 1)); }
   else if (!store.get("frciv-welcomed") && !location.hash) setTimeout(openWelcome, 400);
 }

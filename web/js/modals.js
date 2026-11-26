@@ -13,7 +13,8 @@ function openModal(html, onReady) {
   $("modal").hidden = false;
   onReady?.($("modal-body"));
 }
-export function closeModal() { $("modal").hidden = true; app.highlightDept?.(null); }
+export function closeModal() { $("modal").hidden = true; app.setUrlState?.("ouvert", null); }
+const urlState = (v) => app.setUrlState?.("ouvert", v);
 document.addEventListener("click", (e) => { if (e.target.id === "modal" || e.target.closest("[data-close]")?.closest("#modal")) closeModal(); });
 
 // ---------------------------------------------------------------- Almanac
@@ -129,6 +130,7 @@ export function openPedia(page = "À propos") {
   openModal(`<div class="mh"><h2>📖 Almanach</h2><p>Ce que signifie chaque nombre et d'où il vient.</p></div>
     <div class="pedia"><nav>${Object.keys(pages).map((p) => `<button data-p="${esc(p)}">${esc(p)}</button>`).join("")}</nav><article id="pedia-art"></article></div>`, (root) => {
     const show = (p) => {
+      urlState(`almanach:${p}`);
       root.querySelector("#pedia-art").innerHTML = pages[p];
       root.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.p === p));
     };
@@ -256,9 +258,9 @@ const XCOLS_C = [...XCOLS,
   ["maire_age", "Âge du maire", (c) => c.maire?.age ?? null, fmt.int],
 ];
 
-export function openExplorer(kind = "dept") {
+export function openExplorer(kind = "dept", init = {}) {
   let level = ["city", "commune"].includes(kind) ? kind : "dept";
-  let xcol = "bac5", ycol = "income", sort = "pop", desc = true, hl = null, logx = false;
+  let xcol = init.x || "bac5", ycol = init.y || "income", sort = "pop", desc = true, hl = null, logx = !!init.log;
   const getRows = () => level === "dept" ? W.depts.filter((d) => d.pop) : level === "commune" ? W.communes.slice() : W.cities.filter((c) => c.pop >= 50000);
   const elD = electionColumns((d) => "D:" + d.code), elC = electionColumns((c) => "C:" + c.code);
   const catCols = W.cat.indicators.map((m) => [`cat_${m.id}`, `${m.name}`, (r) => r.cat?.[m.id] ?? null, catFormat(m.fmt), `${m.g}`]);
@@ -281,6 +283,9 @@ export function openExplorer(kind = "dept") {
     <div class="explorer"><div class="ex-table" id="ex-table"></div><div class="ex-plot"><svg id="ex-svg"></svg><div class="corr" id="ex-corr"></div></div></div>`, (root) => {
     const lv = root.querySelector("#ex-level"), sx = root.querySelector("#ex-x"), sy = root.querySelector("#ex-y");
     lv.value = level;
+    if (!cols().some((c) => c[0] === xcol)) xcol = "bac5";
+    if (!cols().some((c) => c[0] === ycol)) ycol = "income";
+    root.querySelector("#ex-logx").checked = logx;
     const fill = () => { sx.innerHTML = opts(xcol); sy.innerHTML = opts(ycol); };
     fill();
     lv.onchange = () => { level = lv.value; if (!cols().some((c) => c[0] === xcol)) xcol = "bac5"; if (!cols().some((c) => c[0] === ycol)) ycol = "income"; fill(); renderAll(); };
@@ -294,6 +299,7 @@ export function openExplorer(kind = "dept") {
       renderAll();
     };
     function renderAll() {
+      urlState(["explorateur", level, xcol, ycol, logx ? "log" : ""].filter(Boolean).join(":"));
       const C = cols();
       const X = C.find((c) => c[0] === xcol), Y = C.find((c) => c[0] === ycol);
       const shown = [C[0], X, Y, ...C.filter((c) => c !== C[0] && c !== X && c !== Y).slice(0, 5)];
@@ -338,6 +344,7 @@ function pad(a, b) { const d = (b - a) || 1; return [a - d * 0.05, b + d * 0.05]
 
 // ---------------------------------------------------------------- Advisors
 export function openAdvisors() {
+  setTimeout(() => urlState("conseillers"), 0);
   const C = W.cities, D = W.depts.filter((d) => d.pop), N = W.nat;
   const big = C.filter((c) => c.pop >= 100000);
   const top = (arr, f, n = 3, asc = false) => [...arr].filter((x) => f(x) != null && isFinite(f(x))).sort((a, b) => asc ? f(a) - f(b) : f(b) - f(a)).slice(0, n);
@@ -462,7 +469,8 @@ export function openDuel(idA, idB) {
     <div class="ex-controls"><select id="duel-a">${opts(A.id)}</select><span>contre</span><select id="duel-b">${opts(B.id)}</select></div>
     <div id="duel-body" class="duel"></div>`, (root) => {
     root.querySelector("#duel-a").onchange = (e) => { const c = W.cityById.get(e.target.value); if (c) { Object.assign(A, {}); render2(c, null); } };
-    root.querySelector("#duel-b").onchange = (e) => { B = W.cityById.get(e.target.value); render(); };
+    root.querySelector("#duel-b").onchange = (e) => { B = W.cityById.get(e.target.value); urlState(`duel:${A.id}:${B.id}`); render(); };
+    urlState(`duel:${A.id}:${B.id}`);
     render();
   });
   function render2(c) { openDuel(c.id, B.id); }

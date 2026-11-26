@@ -178,6 +178,20 @@ pour une question, générée à la demande, partageable par un lien.
 python3 serve.py        # http://localhost:8765, sans cache navigateur
 ```
 
+### Partager une vue
+
+L'adresse de la page décrit toujours ce qui est affiché ; le bouton **🔗 Partager** la copie. Paramètres après `#` :
+
+| Paramètre | Exemple | Rôle |
+|---|---|---|
+| `v` | `v=780,520,6` | centre (km) et zoom |
+| `lens` | `lens=clim_warm`, `lens=el:2022_pres_t1:lead:hex` | lentille active |
+| `sel` | `sel=city:005`, `sel=dept:29`, `sel=commune:31555` | fiche ouverte |
+| `villes` | `villes=communes` | bannières des communes ≥ 30 000 hab. |
+| `calques` | `calques=merv,front` (ou `aucun`) | calques affichés : `res`, `rdt`, `merv`, `front`, `reseaux` |
+| `mission` | `mission=climat:2` | mission et étape |
+| `ouvert` | `ouvert=explorateur:commune:income:abs_2022_pres_t1`, `ouvert=duel:005:002`, `ouvert=almanach:Élections`, `ouvert=conseillers` | fenêtre ouverte |
+
 Le site est 100 % statique (`web/`, environ 12 Mo de données JSON), sans étape de build : il se déploie tel quel sur
 n'importe quel hébergeur. Liens directs utiles : `#mission=vacances`, `#lens=clim_warm`, `#villes=communes&sel=commune:31555`.
 
