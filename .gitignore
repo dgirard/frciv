@@ -1,0 +1,8 @@
+# downloaded sources (~2 GB, rebuilt by pipeline/fetch.py)
+raw/
+# intermediate files
+build/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

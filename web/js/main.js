@@ -1,0 +1,268 @@
+import { W, loadWorld, worldToHex, hk } from "./data.js";
+import { S, initRender, resize, draw, toWorld, miniToWorld } from "./render.js";
+import { byId, QUICK, registerCatalog } from "./lenses.js";
+import { ensureHex, electionLens } from "./elections.js";
+import * as UI from "./ui.js";
+import { initModals, openPedia, openExplorer, openAdvisors, openHelp, closeModal, openDuel } from "./modals.js";
+import { initHelp } from "./help.js";
+
+const $ = (id) => document.getElementById(id);
+let dirty = true;
+const redraw = () => { dirty = true; };
+
+function loop() {
+  if (dirty) { dirty = false; draw(); }
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------- camera
+const MIN_S = 0.45, MAX_S = 40;
+function fit() {
+  const b = W.bounds, top = 48;
+  S.cam.x = (b.x0 + b.x1) / 2; S.cam.y = (b.y0 + b.y1) / 2 - 12;
+  S.cam.s = Math.min(S.w / (b.x1 - b.x0), (S.h - top - 70) / (b.y1 - b.y0)) * 0.98;
+}
+function zoomAt(sx, sy, f) {
+  const [wx, wy] = toWorld(sx, sy);
+  S.cam.s = Math.max(MIN_S, Math.min(MAX_S, S.cam.s * f));
+  const [wx2, wy2] = toWorld(sx, sy);
+  S.cam.x += wx - wx2; S.cam.y += wy - wy2;
+  redraw(); scheduleHash();
+}
+let anim = null;
+function flyTo(x, y, s) {
+  const a = { ...S.cam }, b = { x, y, s: s ?? Math.max(S.cam.s, 6) };
+  const t0 = performance.now(), dur = 650;
+  cancelAnimationFrame(anim);
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    const ls = Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * e;
+    S.cam.s = Math.exp(ls); S.cam.x = a.x + (b.x - a.x) * e; S.cam.y = a.y + (b.y - a.y) * e;
+    // keep target clear of the side panel
+    redraw();
+    if (k < 1) anim = requestAnimationFrame(step); else scheduleHash();
+  };
+  anim = requestAnimationFrame(step);
+}
+const panelOffset = () => (!$("panel").hidden && innerWidth > 820 ? 210 / S.cam.s : 0);
+
+// ---------------------------------------------------------------- selection
+function select(sel, fly = false) {
+  S.sel = sel;
+  if (!sel) { UI.closePanel(); redraw(); scheduleHash(); return; }
+  if (sel.type === "city") {
+    UI.showCity(sel.id);
+    const c = W.cityById.get(sel.id);
+    if (fly && c) { const s = Math.max(S.cam.s, c.pop > 1e6 ? 3.2 : c.pop > 2e5 ? 5 : 8); flyTo(c.x + 210 / s, c.y, s); }
+  } else if (sel.type === "hex") {
+    UI.showHex(sel.id);
+    if (fly) flyTo(W.x[sel.id] + 210 / Math.max(S.cam.s, 8), W.y[sel.id], Math.max(S.cam.s, 8));
+  } else if (sel.type === "dept") {
+    UI.showDept(sel.id);
+    const hs = W.deptHexes.get(sel.id) || [];
+    if (fly && hs.length) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      hs.forEach((i) => { x0 = Math.min(x0, W.x[i]); x1 = Math.max(x1, W.x[i]); y0 = Math.min(y0, W.y[i]); y1 = Math.max(y1, W.y[i]); });
+      const s = Math.min(8, Math.min((S.w - 440) / (x1 - x0 + 40), (S.h - 120) / (y1 - y0 + 40)));
+      flyTo((x0 + x1) / 2 + 210 / s, (y0 + y1) / 2, s);
+    }
+  } else if (sel.type === "commune") {
+    UI.showCommune(sel.id);
+    const c = W.communeByCode.get(sel.id);
+    if (fly && c) { const s = Math.max(S.cam.s, 9); flyTo(c.x + 210 / s, c.y, s); }
+  } else if (sel.type === "wonder") {
+    UI.showWonder(sel.id);
+    const w = W.wonders[sel.id];
+    if (fly) flyTo(w.x + 210 / Math.max(S.cam.s, 10), w.y, Math.max(S.cam.s, 10));
+  }
+  redraw(); scheduleHash();
+}
+
+async function setLens(id) {
+  if (id && id.startsWith("el:")) {
+    $("legend").hidden = false; $("legend").textContent = "Chargement des résultats électoraux…";
+    await ensureHex();
+    const L = electionLens(id);
+    if (L) byId.set(id, L); else id = null;
+  }
+  S.lens = id && byId.has(id) ? id : null;
+  UI.updateLensUI();
+  redraw(); scheduleHash();
+}
+
+// ---------------------------------------------------------------- hash state
+let hashT = 0;
+function scheduleHash() {
+  clearTimeout(hashT);
+  hashT = setTimeout(() => {
+    const p = new URLSearchParams();
+    p.set("v", `${S.cam.x.toFixed(1)},${S.cam.y.toFixed(1)},${S.cam.s.toFixed(2)}`);
+    if (S.lens) p.set("lens", S.lens);
+    if (S.sel) p.set("sel", `${S.sel.type}:${S.sel.id}`);
+    if (S.cityMode === "com") p.set("villes", "communes");
+    history.replaceState(null, "", "#" + p.toString());
+  }, 250);
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const v = p.get("v");
+  if (v) { const [x, y, s] = v.split(",").map(Number); if ([x, y, s].every(isFinite)) Object.assign(S.cam, { x, y, s }); }
+  if (p.get("villes") === "communes") { S.cityMode = "com"; $("btn-citymode").textContent = "🏘 Communes ≥ 30 000"; $("btn-citymode").classList.add("active"); }
+  if (p.get("lens")) setLens(p.get("lens"));
+  const sel = p.get("sel");
+  if (sel) {
+    const [type, id] = sel.split(":");
+    if (type === "city" && W.cityById.has(id)) select({ type, id });
+    if (type === "dept" && W.deptByCode.has(id)) select({ type, id });
+    if (type === "commune" && W.communeByCode.has(id)) { S.cityMode = "com"; select({ type, id }); }
+    if ((type === "hex" || type === "wonder") && isFinite(+id)) select({ type, id: +id });
+  }
+}
+
+// ---------------------------------------------------------------- picking
+function pick(sx, sy) {
+  for (let k = S.banners.length - 1; k >= 0; k--) {
+    const b = S.banners[k];
+    if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return { type: b.type || "city", id: b.id };
+  }
+  for (const b of S.pinBoxes || []) if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return { type: "hex", id: b.id, pin: b.lab };
+  for (const b of S.wonderBoxes) if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return { type: "wonder", id: b.id };
+  const [wx, wy] = toWorld(sx, sy);
+  const { q, r } = worldToHex(wx, wy);
+  const i = W.idx.get(hk(q, r));
+  return i != null ? { type: "hex", id: i } : null;
+}
+
+// ---------------------------------------------------------------- input
+function initInput() {
+  const cv = $("map");
+  const pointers = new Map();
+  let down = null, moved = false, pinch0 = null;
+  cv.addEventListener("pointerdown", (e) => {
+    cv.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    down = { x: e.clientX, y: e.clientY, cx: S.cam.x, cy: S.cam.y }; moved = false;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), s: S.cam.s };
+    }
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && pinch0) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch0.s * d / pinch0.d) / S.cam.s);
+      moved = true; return;
+    }
+    if (down && pointers.size === 1) {
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) { moved = true; cv.classList.add("dragging"); }
+      if (moved) { S.cam.x = down.cx - dx / S.cam.s; S.cam.y = down.cy - dy / S.cam.s; redraw(); UI.hideTooltip(); }
+      return;
+    }
+    // hover
+    const p = pick(e.clientX, e.clientY);
+    const hov = p?.type === "hex" ? p.id : -1;
+    if (hov !== S.hover) { S.hover = hov; redraw(); }
+    if (!p) UI.hideTooltip();
+    else if (p.type === "city") UI.showTooltip(e.clientX, e.clientY, UI.cityTooltip(p.id));
+    else if (p.type === "commune") UI.showTooltip(e.clientX, e.clientY, UI.communeTooltip(p.id));
+    else if (p.type === "wonder") UI.showTooltip(e.clientX, e.clientY, UI.wonderTooltip(p.id));
+    else UI.showTooltip(e.clientX, e.clientY, UI.hexTooltip(p.id));
+    cv.style.cursor = p && p.type !== "hex" ? "pointer" : "";
+  });
+  const up = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch0 = null;
+    cv.classList.remove("dragging");
+    if (down && !moved && pointers.size === 0) {
+      const p = pick(e.clientX, e.clientY);
+      select(p);
+    }
+    if (pointers.size === 0) { down = null; scheduleHash(); }
+  };
+  cv.addEventListener("pointerup", up);
+  cv.addEventListener("pointercancel", up);
+  cv.addEventListener("pointerleave", () => { S.hover = -1; UI.hideTooltip(); redraw(); });
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
+  cv.addEventListener("dblclick", (e) => zoomAt(e.clientX, e.clientY, 2));
+
+  $("minimap").addEventListener("click", (e) => {
+    const r = e.target.getBoundingClientRect();
+    const [x, y] = miniToWorld(e.clientX - r.left, e.clientY - r.top);
+    flyTo(x, y, S.cam.s);
+  });
+
+  const toggles = { "btn-res": "showRes", "btn-yields": "showYields", "btn-wonders": "showWonders", "btn-borders": "showBorders" };
+  for (const [id, k] of Object.entries(toggles)) {
+    $(id).classList.toggle("on", S[k]);
+    $(id).addEventListener("click", () => { S[k] = !S[k]; $(id).classList.toggle("on", S[k]); redraw(); });
+  }
+  const cm = $("btn-citymode");
+  const syncCM = () => { cm.textContent = S.cityMode === "com" ? "🏘 Communes ≥ 30 000" : "🏙 Aires urbaines"; cm.classList.toggle("active", S.cityMode === "com"); };
+  cm.addEventListener("click", () => { S.cityMode = S.cityMode === "com" ? "aav" : "com"; syncCM(); redraw(); scheduleHash(); });
+  syncCM();
+  $("btn-pedia").onclick = () => openPedia();
+  $("btn-explorer").onclick = () => openExplorer("dept");
+  $("btn-advisors").onclick = () => openAdvisors();
+  $("btn-help").onclick = () => openHelp();
+
+  addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    const k = e.key;
+    if (k === "/" || (k.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); $("search-input").focus(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === "Escape") { if (!$("modal").hidden) closeModal(); else if (!$("lens-picker").hidden) $("lens-picker").hidden = true; else if (!$("report").hidden) $("report").hidden = true; else select(null); return; }
+    const kl = k.toLowerCase();
+    if (kl === "l") $("lens-picker").hidden = !$("lens-picker").hidden;
+    else if (kl === "r") $("btn-res").click();
+    else if (kl === "y") $("btn-yields").click();
+    else if (kl === "w") $("btn-wonders").click();
+    else if (kl === "b") $("btn-borders").click();
+    else if (kl === "c") $("btn-citymode").click();
+    else if (kl === "e") openExplorer("dept");
+    else if (kl === "a") openAdvisors();
+    else if (kl === "p") openPedia();
+    else if (k === "?") openHelp();
+    else if (k === "0") setLens(null);
+    else if (/^[1-7]$/.test(k)) setLens(QUICK[+k - 1] === S.lens ? null : QUICK[+k - 1]);
+    else if (k === "+" || k === "=") zoomAt(S.w / 2, S.h / 2, 1.4);
+    else if (k === "-") zoomAt(S.w / 2, S.h / 2, 1 / 1.4);
+    else if (k.startsWith("Arrow")) {
+      const d = 120 / S.cam.s;
+      if (k === "ArrowLeft") S.cam.x -= d; if (k === "ArrowRight") S.cam.x += d; if (k === "ArrowUp") S.cam.y -= d; if (k === "ArrowDown") S.cam.y += d;
+      redraw();
+    }
+  });
+  addEventListener("resize", () => { resize(); redraw(); });
+}
+
+// ---------------------------------------------------------------- boot
+async function main() {
+  try {
+    await loadWorld();
+  } catch (err) {
+    $("loading").textContent = "Impossible de charger les données : " + err.message;
+    return;
+  }
+  registerCatalog(W.cat);
+  initRender($("map"), $("minimap"));
+  resize(); fit();
+  const app = {
+    redraw, select, setLens, flyTo, fit: () => { fit(); redraw(); scheduleHash(); },
+    openExplorer, openDuel,
+    highlightDept: (code) => { if (code) select({ type: "dept", id: code }, true); },
+    highlightCity: (id) => { if (id) select({ type: "city", id }, true); },
+    highlightCommune: (code) => { if (code) { S.cityMode = "com"; document.getElementById("btn-citymode").textContent = "🏘 Communes ≥ 30 000"; select({ type: "commune", id: code }, true); } },
+  };
+  UI.initUI(app); initModals(app);
+  UI.buildTopbar(); UI.buildLensDock(); UI.initSearch();
+  initInput();
+  initHelp(app);
+  $("help-banner-keys").onclick = openHelp;
+  readHash();
+  $("loading").hidden = true;
+  loop();
+}
+main();

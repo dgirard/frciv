@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>frciv — la France comme jeu de stratégie</title>
+  <meta name="description" content="La France réelle dessinée comme une carte de jeu 4X : terrain hexagonal, villes avec rendements, lentilles et ressources, à partir de données publiques (INSEE, URSSAF, Eurostat, IGN, ODRE, Mérimée…).">
+  <meta name="theme-color" content="#131e2a">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Cpath fill='%23264a8c' d='M32 6 L54 19 L54 45 L32 58 L10 45 L10 19Z'/%3E%3Cpath fill='%23f8f0d8' d='M32 16 L44 23 L44 41 L32 48 L20 41 L20 23Z'/%3E%3Cpath fill='%23c8302c' d='M32 22 L39 26 L39 38 L32 42 L25 38 L25 26Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand" title="République française"><span class="brand-emblem" aria-hidden="true">⬢</span><span class="brand-text">France</span></div>
+    <div id="yields" class="yields" aria-label="Rendements nationaux"></div>
+    <div class="spacer"></div>
+    <div class="search" role="search">
+      <input id="search-input" type="search" placeholder="🔍 Ville, département, monument…" autocomplete="off" spellcheck="false" aria-label="Rechercher (/ ou Ctrl K)">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+    </div>
+    <div id="turn" class="turn"></div>
+    <div class="tb-buttons">
+      <button id="btn-advisors" class="btn">🎖 <span>Conseillers</span></button>
+      <button id="btn-explorer" class="btn">📊 <span>Explorateur</span></button>
+      <button id="btn-pedia" class="btn">📖 <span>Almanach</span></button>
+      <button id="btn-help" class="btn btn-help">🛟 <span>Aide</span></button>
+    </div>
+  </header>
+
+  <canvas id="map" role="img" aria-label="Carte hexagonale de la France métropolitaine"></canvas>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <aside id="panel" class="panel side-panel" hidden></aside>
+
+  <div id="lens-area">
+    <div id="legend" class="panel legend" hidden></div>
+    <div id="lens-picker" class="panel lens-picker" hidden></div>
+    <div id="lens-dock" class="panel lens-dock">
+      <div id="lens-quick" class="lens-quick"></div>
+      <button id="btn-lenses" class="lens-btn lens-more" title="Toutes les lentilles (L)">⋯ Lentilles</button>
+      <span class="dock-sep"></span>
+      <button id="btn-citymode" class="lens-btn" title="Bannières : aires urbaines ou communes de plus de 30 000 habitants (C)">🏙 Aires urbaines</button>
+      <button id="btn-res" class="lens-btn toggle on" title="Ressources (R)">🍷</button>
+      <button id="btn-yields" class="lens-btn toggle" title="Rendements des cases (Y)">🌾</button>
+      <button id="btn-wonders" class="lens-btn toggle on" title="Merveilles et sites (W)">🏛</button>
+      <button id="btn-borders" class="lens-btn toggle on" title="Frontières (B)">▱</button>
+    </div>
+  </div>
+
+  <div id="minimap-wrap" class="panel"><canvas id="minimap" aria-label="Mini-carte"></canvas></div>
+  <div id="search-results" class="panel search-results" hidden></div>
+  <div id="report" class="panel report" hidden></div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true">
+      <button class="close icon-btn" data-close aria-label="Fermer">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <nav id="fab" class="fab" aria-label="Que veux-tu faire ?">
+    <button id="fab-btn" class="fab-btn" aria-expanded="false" aria-controls="fab-menu"><span class="fab-ic" id="fab-ic">🧭</span><span class="fab-lab" id="fab-lab">Que veux-tu faire ?</span><span class="fab-caret">▾</span></button>
+    <div id="fab-menu" class="fab-menu panel" hidden>
+      <div class="fab-h">🎯 Missions <small>un clic règle la carte</small></div>
+      <div id="fab-missions" class="fab-list"></div>
+      <div class="fab-h">Découvrir</div>
+      <div class="fab-list">
+        <button id="btn-guide" class="fab-item"><span>🧭</span>Guide de la carte</button>
+        <button id="btn-tour" class="fab-item"><span>▶</span>Visite express (6 étapes)</button>
+        <button id="btn-surprise" class="fab-item"><span>🎲</span>Surprends-moi</button>
+        <button id="btn-duel" class="fab-item"><span>⚔️</span>Duel de villes</button>
+        <button id="btn-personas" class="fab-item"><span>🗂</span>Voir les missions en grand</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="mission-bar" class="panel mission-bar" hidden></div>
+  <div id="help-overlay" class="help-overlay" hidden></div>
+  <div id="tour-spot" class="tour-spot" hidden></div>
+  <div id="tour-bubble" class="tour-bubble panel" hidden role="dialog" aria-live="polite"></div>
+  <div id="help-tip" class="help-tip" hidden role="tooltip"></div>
+  <div id="help-banner" class="help-banner" hidden>🛟 <b>Mode aide</b> : clique sur n'importe quel bouton pour savoir ce qu'il fait. <button id="help-banner-keys" class="linkish-btn">⌨ Raccourcis</button><button id="help-banner-close" class="btn">Quitter</button></div>
+
+  <div id="loading"><div class="ld-emblem">⬢</div><div>Arpentage du territoire…</div></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
