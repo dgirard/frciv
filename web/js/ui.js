@@ -344,7 +344,7 @@ export function showWonder(id) {
   if (w.units) rows.push(["Unités", fmt.int(w.units)]);
   if (w.area) rows.push(["Superficie", `${fmt.int(w.area)} km²`]);
   if (w.elev) rows.push(["Altitude", `${fmt.int(w.elev)} m`]);
-  if (w.iata) rows.push(["Code IATA", w.iata]);
+  if (w.iata) rows.push(["Code IATA", esc(w.iata)]);
   if (w.year && !w.value) rows.push(["Inscription", w.year]);
   if (w.where) rows.push(["Commune", esc(w.where)]);
   const RULE = {
@@ -358,7 +358,7 @@ export function showWonder(id) {
     cathedral: "Cathédrale (Wikidata).", port: "Grand port maritime (Wikidata).", base: "Base militaire (Wikidata).", ski: "Station de sports d'hiver (Wikidata).",
   };
   const html = header(`${K.e} ${esc(w.name)}`, K.n, owner ? `<span class="tag linkish" data-city="${owner.id}">${esc(shortName(owner.name))}</span>` : "")
-    + sec("Fiche", kv(rows) + `<div class="callout">${RULE[w.kind] || ""}</div>` + (w.qid ? `<p><a href="https://www.wikidata.org/wiki/${w.qid}" target="_blank" rel="noopener">Wikidata ${w.qid} ↗</a></p>` : ""));
+    + sec("Fiche", kv(rows) + `<div class="callout">${RULE[w.kind] || ""}</div>` + (/^Q\d+$/.test(w.qid || "") ? `<p><a href="https://www.wikidata.org/wiki/${w.qid}" target="_blank" rel="noopener">Wikidata ${w.qid} ↗</a></p>` : ""));
   openPanel(html);
 }
 
