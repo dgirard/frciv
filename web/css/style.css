@@ -398,3 +398,56 @@ body.panel-open .mission-bar { left: calc((100vw - 424px) / 2); width: min(820px
 .fab-chip:hover { border-color: var(--gold); color: var(--gold-2); }
 .tooltip .tt-title { font-size: 14px; margin-bottom: 2px; }
 .tooltip .tt-title b { font-family: var(--serif); font-size: 15px; }
+
+/* ---- UX review 3 (Gemini 4 Carbon): calmer, more editorial ------------------ */
+.tooltip { width: 250px; padding: 10px 12px; background: rgba(11, 19, 32, .96); border: 1px solid #d4af37; border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.tooltip .tt-head b { display: block; font-size: 14px; color: #fff; font-family: var(--font); }
+.tooltip .tt-head span { font-size: 12px; color: #94a3b8; }
+.tooltip .tt-badge { display: inline-block; margin: 6px 0 8px; padding: 2px 8px; border-radius: 10px; font-size: 11px; color: #86efac; background: rgba(134, 239, 172, .1); border: 1px solid rgba(134, 239, 172, .3); }
+.tooltip .tt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid rgba(255, 255, 255, .08); padding-top: 6px; }
+.tooltip .tt-grid span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; }
+.tooltip .tt-grid b { font-size: 13px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+.tooltip .tt-grid .tt-val b { color: #facc15; }
+body.mini-off #minimap-wrap { opacity: 0; pointer-events: none; }
+#minimap-wrap { transition: opacity .25s; }
+/* city panel: one badge style, one bar colour */
+.side-panel .tag, .side-panel .tag.blue, .duel-tag { background: #1e293b !important; border: 1px solid #475569 !important; color: #e2e8f0 !important; }
+.cit .bar i { background: #64748b !important; }
+.citizens .cit:has(.n) .bar i { background: #64748b !important; }
+.district .di { background: #1e293b !important; border-color: #475569; }
+/* top bar */
+.search input { width: 280px; background: #09101d; border-color: #334155; }
+.yield { background: none; }
+.yield small { display: inline !important; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; }
+@media (max-width: 1500px) { .yield:nth-child(n+5) { display: none; } }
+/* dock: two groups */
+.lens-dock { background: rgba(11, 21, 36, .88); backdrop-filter: blur(12px); }
+.dock-sep { background: #334155; }
+/* floating menu: compact, no inner scroll on normal screens */
+.fab-menu { max-height: none; }
+.fab-item { padding: 6px 10px; }
+@media (max-width: 768px) {
+  #lens-area { left: 8px; right: 8px; }
+  .lens-dock { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: 52px; }
+  .lens-dock::-webkit-scrollbar { display: none; }
+  .lens-quick { flex-wrap: nowrap; }
+  .lens-btn { flex: none; }
+}
+.cit .bar i[data-lq^="1."], .cit .bar i[data-lq^="2."], .cit .bar i[data-lq^="3."] { background: #e5c158 !important; }
+.cit .bar i[data-lq="1.00"], .cit .bar i[data-lq^="1.0"] { background: #64748b !important; }
+/* review 4: legend clear of the floating menu, side panel clear of the dock */
+@media (min-width: 821px) {
+  body.fab-open #lens-area { left: 296px; }
+  .side-panel { bottom: 76px; border-radius: 12px; }
+  body.panel-open #lens-area { right: 424px; }
+}
+.lens-dock { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.lens-dock::-webkit-scrollbar { display: none; }
+.lens-quick { flex-wrap: nowrap; }
+.lens-btn { flex: none; }
+@media (min-width: 821px) {
+  body.fab-open .lens-quick .lens-btn span, body.panel-open .lens-quick .lens-btn span { display: none; }
+  body.fab-open .lens-quick .lens-btn, body.panel-open .lens-quick .lens-btn { padding: 0 9px; }
+  body.fab-open.panel-open #btn-citymode { font-size: 0; padding: 0 9px; }
+  body.fab-open.panel-open #btn-citymode::first-letter { font-size: 14px; }
+}

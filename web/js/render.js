@@ -38,7 +38,7 @@ export const WONDER = {
   museum: { e: "🖼️", n: "Musée", p: 1 }, unesco: { e: "🏛️", n: "Patrimoine mondial UNESCO", p: 2 },
   npark: { e: "🏞️", n: "Parc national", p: 1 }, rpark: { e: "🍃", n: "Parc naturel régional", p: 3 },
   univ: { e: "🎓", n: "Université", p: 2 }, cathedral: { e: "⛪", n: "Cathédrale", p: 3 },
-  nuclear: { e: "⚛️", n: "Centrale nucléaire", p: 1 }, dam: { e: "💧", n: "Barrage", p: 2 }, thermal: { e: "🏭", n: "Centrale thermique", p: 3 },
+  nuclear: { e: "⚛️", n: "Centrale nucléaire", p: 2 }, dam: { e: "💧", n: "Barrage", p: 2 }, thermal: { e: "🏭", n: "Centrale thermique", p: 3 },
   windfarm: { e: "🌬️", n: "Parc éolien", p: 3 }, solarfarm: { e: "☀️", n: "Centrale solaire", p: 3 }, plant: { e: "⚡", n: "Centrale", p: 3 },
   airport: { e: "✈️", n: "Aéroport", p: 2 }, station: { e: "🚉", n: "Grande gare", p: 2 }, port: { e: "⚓", n: "Grand port maritime", p: 1 },
   base: { e: "🛡️", n: "Base militaire", p: 4 }, ski: { e: "⛷️", n: "Station de ski", p: 9 },
@@ -168,7 +168,7 @@ export function draw() {
 
   // foreign lands (fog)
   for (let band = 0; band < 4; band++) {
-    c.fillStyle = ["#3d4038", "#353a37", "#2c3438", "#243039"][band];
+    c.fillStyle = ["#334155", "#2f3b4d", "#2b3748", "#283444"][band];
     c.beginPath();
     for (const [q, r, d] of W.foreign) {
       if (Math.min(3, Math.floor(d / 6)) !== band) continue;
@@ -216,7 +216,7 @@ export function draw() {
   c.stroke();
 
   // national frontier
-  c.strokeStyle = "#c8302c"; c.lineWidth = Math.max(1.5, Math.min(4, R / 5));
+  c.strokeStyle = "rgba(248,250,252,.75)"; c.lineWidth = Math.max(1, Math.min(2.2, R / 7)); c.setLineDash([5, 4]);
   c.beginPath();
   for (const [x0, y0, x1, y1] of frontierEdges) {
     if (!vis(x0, y0)) continue;
@@ -224,12 +224,14 @@ export function draw() {
   }
   c.stroke();
   if (S.showNet) drawNetworks(c, R, L);
+  c.setLineDash([]);
   if (S.showBorders) drawBorders(c, R, vis);
-  if (S.showRes && R >= 13) drawResources(c, R, vis, L);
+  const dataLens = L && !L.cat;
+  if (S.showRes && R >= 13 && !dataLens) drawResources(c, R, vis, L);
   if (S.showYields && R >= 22) drawYields(c, R, vis);
   drawHighlight(c, R, vis);
   S.wonderBoxes = [];
-  if (S.showWonders) drawWonders(c, R, vis);
+  if (S.showWonders && !dataLens) drawWonders(c, R, vis);
   drawFrames(c, true);
   drawBanners(c, R, L);
   S.pinBoxes = [];
@@ -252,14 +254,14 @@ function drawNetworks(c, R, L) {
   c.lineCap = "round"; c.lineJoin = "round";
   // rivers: big ones always, the others from medium zoom
   for (const big of [false, true]) {
-    if (!big && R < 3.5) continue;
+    if (!big && R < 6) continue;
     c.beginPath();
     for (const l of W.lines.rivers) if ((l.r <= 2) === big) polyline(c, l, vb);
-    c.strokeStyle = L ? `rgba(120,190,255,${0.55 * dim})` : big ? "#3f88c5" : "#4f95cc";
-    c.lineWidth = big ? Math.max(1.6, Math.min(5, R / 3.2)) : Math.max(0.9, Math.min(3, R / 5.5));
+    c.strokeStyle = L ? `rgba(120,190,255,${0.5 * dim})` : big ? "rgba(37,99,235,.75)" : "rgba(59,130,246,.6)";
+    c.lineWidth = big ? Math.max(1.2, Math.min(4, R / 4)) : Math.max(0.8, Math.min(2.4, R / 6));
     c.stroke();
   }
-  if (R >= 3) {
+  if (R >= 6.5 && !(L && !L.cat)) {
     // railways: dark line, with ties when zoomed in
     c.beginPath(); for (const l of W.lines.rail) polyline(c, l, vb);
     c.strokeStyle = `rgba(55,45,40,${0.75 * dim})`; c.lineWidth = Math.max(1, Math.min(2.4, R / 8)); c.stroke();
@@ -283,23 +285,21 @@ function drawFrames(c, labels) {
     if (!labels) {
       const g = c.createLinearGradient(a, b, a, e);
       g.addColorStop(0, "rgba(16,92,120,.55)"); g.addColorStop(1, "rgba(10,56,86,.55)");
-      c.fillStyle = g; c.fillRect(a, b, d - a, e - b);
-      c.strokeStyle = "rgba(240,216,150,.85)"; c.lineWidth = 2.2; c.strokeRect(a, b, d - a, e - b);
-      c.strokeStyle = "rgba(0,0,0,.5)"; c.lineWidth = 1; c.strokeRect(a - 2, b - 2, d - a + 4, e - b + 4);
+      c.fillStyle = "#162b44"; c.fillRect(a, b, d - a, e - b);
+      c.strokeStyle = "rgba(212,175,55,.55)"; c.lineWidth = 1; c.strokeRect(a + .5, b + .5, d - a - 1, e - b - 1);
+      c.strokeStyle = "rgba(138,109,47,.5)"; c.strokeRect(a + 3.5, b + 3.5, d - a - 7, e - b - 7);
     } else {
-      const fs = Math.max(11, Math.min(16, (d - a) / 14));
-      c.font = `700 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = "left"; c.textBaseline = "top";
-      const dp = W.deptByCode.get(t.code)?.pop;
-      const label = `🌴 ${t.name}`, sub = `${dp ? Math.round(dp / 1000).toLocaleString("fr-FR") + " 000 hab. · " : ""}cases de ${String(t.hex_km).replace(".", ",")} km · ×${String(t.mag).replace(".", ",")}`;
-      // label sits just above the frame, in the gap between insets, so city banners never cover it
-      const lh = fs * 2.3, ly = b - lh - 2;
-      const w = c.measureText(label).width;
-      c.font = `${fs * 0.72}px system-ui,sans-serif`;
-      const w2 = c.measureText(sub).width;
-      c.fillStyle = "rgba(12,18,26,.88)"; c.fillRect(a, ly, Math.max(w, w2) + 16, lh);
-      c.strokeStyle = "rgba(240,216,150,.55)"; c.lineWidth = 1; c.strokeRect(a, ly, Math.max(w, w2) + 16, lh);
-      c.font = `700 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.fillStyle = "#f6dc8c"; c.fillText(label, a + 8, ly + 3);
-      c.font = `${fs * 0.72}px system-ui,sans-serif`; c.fillStyle = "#b6aa92"; c.fillText(sub, a + 8, ly + 3 + fs * 1.12);
+      // small-caps serif title just above the frame's top edge (details are in the tooltip and the panel)
+      const fs = Math.max(10, Math.min(14, (d - a) / 13));
+      c.font = `600 ${fs}px "Cinzel","Trajan Pro",Georgia,serif`; c.textAlign = "left"; c.textBaseline = "bottom";
+      c.fillStyle = "rgba(226,232,240,.92)"; c.fillText(t.name.toUpperCase(), a + 2, b - 3);
+      // graphic scale bar: 10 km
+      const km = 10 * t.mag, px = km * S.cam.s;
+      if (px > 12 && px < (d - a) * 0.6) {
+        c.strokeStyle = "rgba(226,232,240,.7)"; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(d - 10 - px, e - 10); c.lineTo(d - 10, e - 10); c.moveTo(d - 10 - px, e - 13); c.lineTo(d - 10 - px, e - 7); c.moveTo(d - 10, e - 13); c.lineTo(d - 10, e - 7); c.stroke();
+        c.font = `10px system-ui,sans-serif`; c.textAlign = "right"; c.fillStyle = "rgba(226,232,240,.8)"; c.fillText("10 km", d - 10, e - 13);
+      }
     }
   }
 }
@@ -378,9 +378,9 @@ function decorate(c, R, vis) {
 function drawBorders(c, R, vis) {
   // city territories at closer zoom
   if (R >= 7) {
-    c.lineWidth = Math.max(1.2, R / 7);
+    c.lineWidth = Math.max(1, Math.min(2.2, R / 14));
     c.lineCap = "round";
-    const alpha = Math.min(1, (R - 7) / 8);
+    const alpha = Math.min(0.55, (R - 7) / 10);
     for (const e of edges) {
       const [x0, y0, x1, y1] = e.seg;
       if (!vis(x0, y0)) continue;
@@ -509,7 +509,7 @@ function outlineSet(c, set, color, lw) {
 
 function drawWonders(c, R, vis) {
   const maxP = R < 4 ? 1 : R < 8 ? 1 : R < 14 ? 2 : R < 24 ? 3 : 5;
-  const fs = Math.max(13, Math.min(26, R * 0.62));
+  const fs = Math.max(12, Math.min(26, R * 0.62));
   c.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
   c.textAlign = "center"; c.textBaseline = "middle";
   const occupied = new Set();
@@ -569,24 +569,31 @@ function drawBanners(c, R, L) {
   const list = comMode ? W.communes : W.cities;
   const placed = [];
   const big = R >= 9;
-  const fs = big ? 13 : 11.5;
+  const fs = big ? 12.5 : 11;
+  // national view: only the 12 largest areas (Gemini UX review)
+  const topN = R < 4.5 ? 12 : R < 6 ? 30 : Infinity;
+  let shown = 0;
   for (const city of list) {
     const cid = comMode ? city.code : city.id;
-    if (city.pop < minPop && !(S.sel?.type === selType && S.sel.id === cid)) continue;
+    const isSel = S.sel?.type === selType && S.sel.id === cid;
+    if (city.pop < minPop && !isSel) continue;
     if (city.x == null) continue;
+    if (shown >= topN && !isSel && !W.terrByCode.get(city.dep)) continue;
     const [sx, sy] = toScreen(city.x, city.y);
     if (sx < -150 || sx > S.w + 150 || sy < -40 || sy > S.h + 40) continue;
     c.font = `600 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`;
     const label = comMode ? city.name : shortName(city.name);
     const tw = c.measureText(label).width;
     const sw = fs + 10; // size block
-    const bw = sw + tw + 14 + (!comMode && city.signatures?.length ? fs + 4 : 0), bh = fs + 10;
+    const bw = sw + tw + 12, bh = fs + 8;
     const bx = sx - bw / 2, by = sy - (big && !comMode ? R * 0.95 : 6) - bh;
     if (placed.some((p) => bx < p.x + p.w + 3 && bx + bw + 3 > p.x && by < p.y + p.h + 2 && by + bh + 2 > p.y)) continue;
     placed.push({ x: bx, y: by, w: bw, h: bh });
-    // under a data lens, banners go neutral so only the hexes carry colour (Gemini UX review)
-    const col = L && !L.cat ? "#3a4656" : (REGION_COLORS[city.reg] || "#777");
-    const ink = L && !L.cat ? "#fff" : (REGION_INK[city.reg] || "#fff");
+    shown++;
+    // three tiers instead of region colours; neutral under a data lens (Gemini UX review)
+    const tier = city.size >= 10 ? ["#d4af37", "#1a1408"] : city.size >= 7 ? ["#aab4c3", "#111"] : ["#a87432", "#fff"];
+    const col = L && !L.cat ? "#475569" : tier[0];
+    const ink = L && !L.cat ? "#fff" : tier[1];
     // city centre marker
     if (R >= 4) {
       c.beginPath(); c.arc(sx, sy, Math.max(2.5, Math.min(R * 0.28, 8)), 0, Math.PI * 2);
@@ -595,24 +602,20 @@ function drawBanners(c, R, L) {
     // banner
     c.save();
     c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 6; c.shadowOffsetY = 2;
-    roundRect(c, bx, by, bw, bh, bh / 2);
-    c.fillStyle = "rgba(16,24,34,.92)"; c.fill();
+    roundRect(c, bx, by, bw, bh, 4);
+    c.fillStyle = "rgba(11,19,32,.9)"; c.fill();
     c.restore();
-    c.lineWidth = 1.2; c.strokeStyle = S.sel?.type === selType && S.sel.id === cid ? "#f6dc8c" : col;
-    roundRect(c, bx, by, bw, bh, bh / 2); c.stroke();
-    // size disk
-    roundRect(c, bx, by, sw, bh, bh / 2); c.fillStyle = col; c.fill();
+    c.lineWidth = 1; c.strokeStyle = isSel ? "#f6dc8c" : "rgba(212,175,55,.5)";
+    roundRect(c, bx, by, bw, bh, 4); c.stroke();
+    // size block
+    roundRect(c, bx + 2, by + 2, sw - 4, bh - 4, 3); c.fillStyle = col; c.fill();
     c.fillStyle = ink; c.textAlign = "center"; c.textBaseline = "middle";
     c.font = `700 ${fs}px system-ui,sans-serif`;
     c.fillText(String(city.size), bx + sw / 2, by + bh / 2 + 0.5);
     c.font = `600 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`;
     const capital = comMode ? city.code === "75056" : city.id === "001";
     c.fillStyle = capital ? "#f6dc8c" : "#f2ead8"; c.textAlign = "left";
-    c.fillText(label, bx + sw + 6, by + bh / 2 + 0.5);
-    if (!comMode && city.signatures?.length) {
-      c.font = `${fs - 1}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
-      c.fillText(sigEmoji(city.signatures[0].title), bx + sw + 8 + tw, by + bh / 2 + 1);
-    }
+    c.fillText(label, bx + sw + 5, by + bh / 2 + 0.5);
     if (capital) { c.fillStyle = "#f6dc8c"; c.font = `${fs}px sans-serif`; c.fillText("★", bx + bw - 2, by - 2); }
     S.banners.push({ x: bx, y: by, w: bw, h: bh, id: cid, type: selType });
   }
@@ -664,6 +667,7 @@ function buildMini() {
 
 function drawMini() {
   if (!mm) return;
+  document.body.classList.toggle("mini-off", S.cam.s < 1.6);
   mctx.setTransform(1, 0, 0, 1, 0, 0);
   mctx.drawImage(miniBase, 0, 0);
   mctx.setTransform(mm.dpr, 0, 0, mm.dpr, 0, 0);

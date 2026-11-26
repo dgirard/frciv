@@ -1,5 +1,5 @@
 import { W, loadWorld, worldToHex, hk } from "./data.js";
-import { S, initRender, resize, draw, toWorld, miniToWorld } from "./render.js";
+import { S, initRender, resize, draw, toWorld, toScreen, miniToWorld } from "./render.js";
 import { byId, QUICK, registerCatalog, registerCategories } from "./lenses.js";
 import { ensureHex, electionLens } from "./elections.js";
 import * as UI from "./ui.js";
@@ -129,6 +129,11 @@ function pick(sx, sy) {
     if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return { type: b.type || "city", id: b.id };
   }
   for (const b of S.pinBoxes || []) if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return { type: "hex", id: b.id, pin: b.lab };
+  for (const t of W.terr || []) { // inset title (just above its frame) opens the overseas département
+    const [x0, y0, x1] = t.frame;
+    const [a, top] = toScreen(x0, y0), [d] = toScreen(x1, y0);
+    if (sx >= a && sx <= d && sy >= top - 22 && sy <= top) return { type: "dept", id: t.code };
+  }
   for (const b of S.wonderBoxes) if (sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return { type: "wonder", id: b.id };
   const [wx, wy] = toWorld(sx, sy);
   const { q, r } = worldToHex(wx, wy);

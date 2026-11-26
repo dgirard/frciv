@@ -84,7 +84,7 @@ export function showCity(id) {
     const sh = totJobs ? (c[k] || 0) / totJobs : 0, nsh = (N[k] || 0) / natJobs;
     const lq = nsh ? sh / nsh : 0;
     if (!best || lq > best.lq) best = { k, lab, sh, nsh, lq };
-    return `<div class="cit" title="${lab} : ${fmt.pct(sh * 100)} des emplois (France : ${fmt.pct(nsh * 100)})"><span>${ic}</span><div><div style="font-size:11.5px;color:var(--ink-2);margin-bottom:2px">${lab}</div><div class="bar"><i style="width:${Math.min(100, sh * 250)}%;background:${col}"></i><em style="left:${Math.min(100, nsh * 250)}%"></em></div></div><span class="n">${fmt.pct(sh * 100, 0)}</span></div>`;
+    return `<div class="cit" title="${lab} : ${fmt.pct(sh * 100)} des emplois (France : ${fmt.pct(nsh * 100)})"><span>${ic}</span><div><div style="font-size:11.5px;color:var(--ink-2);margin-bottom:2px">${lab}</div><div class="bar"><i style="width:${Math.min(100, sh * 250)}%;background:${col}" data-lq="${lq.toFixed(2)}"></i><em style="left:${Math.min(100, nsh * 250)}%"></em></div></div><span class="n">${fmt.pct(sh * 100, 0)}</span></div>`;
   }).join("");
   const oneIn = (s) => Math.max(1, Math.round(1 / s));
   const callout = best && best.lq > 1.08 ? `<div class="callout">Ici, <b>1 emploi sur ${oneIn(best.sh)}</b> est occupé par des <b>${best.lab.toLowerCase()}</b>, contre 1 sur ${oneIn(best.nsh)} en France.</div>` : "";
@@ -381,18 +381,17 @@ export function hexTooltip(i) {
   const tz = W.terrByCode.get(W.c.terr?.[i]);
   const cover = W.c.cover?.[i] || TERRAIN[t]?.name, relief = W.c.relief?.[i];
   const epci = W.c.epci?.[i] >= 0 ? W.epci[W.c.epci[i]] : null;
-  let h = `<div class="tt-title"><b>${esc(cover)}</b>${relief && relief !== "Plaine" ? ` · ${esc(relief)}` : ""} · ${fmt.int(W.lens.elev[i])} m</div>
-    <div>${esc(W.c.name[i] || "")}${epci ? ` · ${esc(epci)}` : ""} · ${esc(deptName(W.c.dep[i]))}</div>
-    <div class="tt-sub">${owner ? "Aire de " + esc(shortName(owner.name)) : "Hors aire d'attraction"}${tz ? ` · case de ${String(tz.hex_km).replace(".", ",")} km` : ""}</div>`;
-  if (W.c.res[i].length) h += `<div>${W.c.res[i].map((r) => RES[r].e + " " + RES[r].n).join(" · ")}</div>`;
+  let h = `<div class="tt-head"><b>${esc(W.c.name[i] || "Hexagone")}</b><span>${esc(deptName(W.c.dep[i]))}${tz ? " · " + esc(tz.name) : ""}</span></div>
+    <div class="tt-badge">${esc(cover)}${relief && relief !== "Plaine" ? ` · ${esc(relief)}` : ""} · ${fmt.int(W.lens.elev[i])} m</div>`;
+  const pop = W.lens.pop[i];
+  let right = "";
   if (S.lens) {
     const L = byId.get(S.lens);
-    if (L.id === "territory") h += `<div class="tt-lens">${owner ? "Aire de " + esc(shortName(owner.name)) : "Hors aire d'attraction"}</div>`;
-    else if (L.id === "regions") h += `<div class="tt-lens">${esc(regionName(W.c.reg[i]))}</div>`;
-    else h += `<div class="tt-lens">${L.ic} ${L.name} : <b>${formatLens(L, W.lens[L.id][i])}</b></div>`;
-  } else {
-    h += `<div class="tt-sub">👥 ${fmt.int(W.lens.pop[i])} hab. · ${fmt.int(W.lens.dens[i])} hab/km²</div>`;
-  }
+    if (L.id === "territory") right = `<span>Aire</span><b>${owner ? esc(shortName(owner.name)) : "—"}</b>`;
+    else if (L.id === "regions") right = `<span>Région</span><b>${esc(regionName(W.c.reg[i]))}</b>`;
+    else right = `<span>${esc(L.name)}</span><b>${esc(formatLens(L, W.lens[L.id][i]))}</b>`;
+  } else if (owner) right = `<span>Aire d'attraction</span><b>${esc(shortName(owner.name))}</b>`;
+  h += `<div class="tt-grid"><div><span>Habitants</span><b>${pop > 0 ? fmt.int(pop) : "—"}</b></div>${right ? `<div class="tt-val">${right}</div>` : ""}</div>`;
   return h;
 }
 
