@@ -193,7 +193,10 @@ def elevation():
         lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (y + (rows + 0.5) / 256) / n))))
         X, Y = TO_L93.transform(lon.ravel(), lat.ravel())
         q, r = to_hex(X, Y)
-        frames.append(pd.DataFrame({"k": q * 10000 + r + 5000, "e": e.ravel(), "dom": int(zz != 7)}))
+        lonc = (x + 0.5) / n * 360 - 180
+        latc = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 0.5) / n))))
+        tcode = next((t.code for t in TERR if t.bbox[0] - 1 <= lonc <= t.bbox[2] + 1 and t.bbox[1] - 1 <= latc <= t.bbox[3] + 1), "") if zz != 7 else ""
+        frames.append(pd.DataFrame({"k": q * 10000 + r + 5000, "e": e.ravel(), "dom": int(zz != 7), "terr": tcode}))
     df = pd.concat(frames)
     # a DROM tile wins over the coarse metropolitan tiles on keys they share (insets drawn over the ocean)
     domk = set(df.k[df.dom == 1])
@@ -201,6 +204,7 @@ def elevation():
     g = df.groupby("k")["e"].agg(["mean", "max", "min", "std"])
     g.columns = ["elev", "elev_max", "elev_min", "elev_std"]
     g["dom"] = g.index.isin(domk)
+    g["terr"] = df[df.dom == 1].groupby("k").terr.agg(lambda v: v.value_counts().index[0]).reindex(g.index).fillna("")
     g.to_parquet(cache)
     return g
 
@@ -897,7 +901,23 @@ def main():
         q_, r_ = k // 10000, k % 10000 - 5000
         x_, y_ = hex_center(q_, r_); wx, wy = (x_ - X0) / 1000, (Y1 - y_) / 1000
         return any(f[0] <= wx <= f[2] and f[1] <= wy <= f[3] for f in frames_)
-    fk = [k for k, row in el[(el.elev > 3)].iterrows() if k not in kset and (bool(row["dom"]) == in_frames(k))]
+    fr_by = {t.code: frame(t) for t in TERR}
+    def in_own_frame(k, code):
+        f = fr_by.get(code)
+        if not f:
+            return False
+        q_, r_ = k // 10000, k % 10000 - 5000
+        x_, y_ = hex_center(q_, r_); wx, wy = (x_ - X0) / 1000, (Y1 - y_) / 1000
+        return f[0] <= wx <= f[2] and f[1] <= wy <= f[3]
+
+    def wx_of(k):
+        q_, r_ = k // 10000, k % 10000 - 5000
+        return (hex_center(q_, r_)[0] - X0) / 1000
+    col_right = max(f[2] for f in frames_) + 25  # the inset column, west of Brittany
+    # metropolitan neighbours (Spain, Portugal, UK…) never enter the inset column; overseas neighbours
+    # (Suriname, Brazil, Dominica…) only inside their own inset
+    fk = [k for k, row in el[(el.elev > 3)].iterrows() if k not in kset
+          and ((bool(row["dom"]) and in_own_frame(k, row["terr"])) or (not row["dom"] and not in_frames(k) and wx_of(k) > col_right))]
     fq = [int(k // 10000) for k in fk]; fr_ = [int(k % 10000 - 5000) for k in fk]
     from scipy.spatial import cKDTree as _T
     lt = _T(np.c_[hx.q + hx.r / 2, hx.r * SQ3 / 2])

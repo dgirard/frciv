@@ -249,10 +249,15 @@ function drawFrames(c, labels) {
       const fs = Math.max(11, Math.min(16, (d - a) / 14));
       c.font = `700 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.textAlign = "left"; c.textBaseline = "top";
       const label = t.name, sub = `cases de ${String(t.hex_km).replace(".", ",")} km · ×${String(t.mag).replace(".", ",")}`;
-      const w = Math.max(c.measureText(label).width, 0) + 12;
-      c.fillStyle = "rgba(12,18,26,.85)"; c.fillRect(a + 4, b + 4, Math.max(w, fs * 7.5), fs * 2.4);
-      c.fillStyle = "#f6dc8c"; c.fillText(label, a + 10, b + 7);
-      c.font = `${fs * 0.72}px system-ui,sans-serif`; c.fillStyle = "#b6aa92"; c.fillText(sub, a + 10, b + 7 + fs * 1.15);
+      // label sits just above the frame, in the gap between insets, so city banners never cover it
+      const lh = fs * 2.3, ly = b - lh - 2;
+      const w = c.measureText(label).width;
+      c.font = `${fs * 0.72}px system-ui,sans-serif`;
+      const w2 = c.measureText(sub).width;
+      c.fillStyle = "rgba(12,18,26,.88)"; c.fillRect(a, ly, Math.max(w, w2) + 16, lh);
+      c.strokeStyle = "rgba(240,216,150,.55)"; c.lineWidth = 1; c.strokeRect(a, ly, Math.max(w, w2) + 16, lh);
+      c.font = `700 ${fs}px "Avenir Next","Segoe UI",system-ui,sans-serif`; c.fillStyle = "#f6dc8c"; c.fillText(label, a + 8, ly + 3);
+      c.font = `${fs * 0.72}px system-ui,sans-serif`; c.fillStyle = "#b6aa92"; c.fillText(sub, a + 8, ly + 3 + fs * 1.12);
     }
   }
 }

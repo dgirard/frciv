@@ -26,8 +26,8 @@ TERRITORIES = [
     ("976", "Mayotte", "06", "EPSG:4471", 4.0, (44.98, -13.02, 45.32, -12.63)),
 ]
 COLUMN_RIGHT_KM = -70.0             # right edge of the inset column (world km, metro Brittany starts at ~+55)
-COLUMN_TOP_KM = 30.0
-GAP_KM = 46.0
+COLUMN_TOP_KM = 50.0
+GAP_KM = 64.0
 ROUTE_MARGIN_DEG = 0.35
 
 _L93 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
@@ -61,7 +61,7 @@ TERR_BY_CODE = {t.code: t for t in TERR}
 
 def frame(t, pad=14.0):
     """World-km rectangle of an inset (x0, y0, x1, y1)."""
-    return (t.ax - t.w_km / 2 - pad, t.ay - t.h_km / 2 - pad - 16, t.ax + t.w_km / 2 + pad, t.ay + t.h_km / 2 + pad)
+    return (t.ax - t.w_km / 2 - pad, t.ay - t.h_km / 2 - pad, t.ax + t.w_km / 2 + pad, t.ay + t.h_km / 2 + pad)
 
 
 def terr_of_lonlat(lon, lat):
