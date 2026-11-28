@@ -150,6 +150,24 @@ export function fillDom(vals) {
   return vals;
 }
 
+// ---- URL state -------------------------------------------------------------
+// Inside a claude.ai artifact only a plain "#name" (letters, digits, hyphens) reaches the address bar,
+// so there the whole state is packed into "#s-<hex>". The local site keeps the readable "#v=…&lens=…".
+export const SHARE_BASE = document.querySelector('meta[name="frciv-share-base"]')?.content || null;
+const toHex = (str) => Array.from(new TextEncoder().encode(str), (b) => b.toString(16).padStart(2, "0")).join("");
+const fromHex = (h) => { try { return new TextDecoder().decode(new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)))); } catch { return ""; } };
+export function hashParams() {
+  let raw = location.hash.slice(1);
+  if (raw.startsWith("s-")) raw = fromHex(raw.slice(2));
+  return new URLSearchParams(raw);
+}
+export function encodeHash(query) {
+  return SHARE_BASE ? "#s-" + toHex(query) : "#" + query;
+}
+export function shareUrl() {
+  return SHARE_BASE ? SHARE_BASE + location.hash : location.href;
+}
+
 export const NEIGH = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export const hk = (q, r) => q * 10000 + r;
 

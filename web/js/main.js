@@ -1,4 +1,4 @@
-import { W, loadWorld, worldToHex, hk } from "./data.js";
+import { W, loadWorld, worldToHex, hk, hashParams, encodeHash, shareUrl } from "./data.js";
 import { S, initRender, resize, draw, toWorld, toScreen, miniToWorld } from "./render.js";
 import { byId, QUICK, registerCatalog, registerCategories } from "./lenses.js";
 import { ensureHex, electionLens } from "./elections.js";
@@ -153,7 +153,7 @@ function scheduleHash() {
     const on = Object.entries(LAYERS).filter(([, k]) => k && S[k]).map(([n]) => n);
     if (on.join(",") !== DEFAULT_ON.join(",")) p.set("calques", on.join(",") || "aucun");
     for (const [k, v] of Object.entries(urlExtra)) if (v) p.set(k, v);
-    const h = "#" + p.toString().replace(/%3A/g, ":").replace(/%2C/g, ",");
+    const h = encodeHash(p.toString().replace(/%3A/g, ":").replace(/%2C/g, ","));
     if (h !== location.hash) { lastHash = h; history.replaceState(null, "", h); }
   }, 250);
 }
@@ -161,7 +161,7 @@ let lastHash = "";
 function setUrlState(k, v) { urlExtra[k] = v || null; if (!applyingHash) scheduleHash(); }
 function readHash() {
   applyingHash = true;
-  const p = new URLSearchParams(location.hash.slice(1));
+  const p = hashParams();
   const cal = p.get("calques");
   if (cal) {
     const on = new Set(cal === "aucun" ? [] : cal.split(","));
@@ -390,8 +390,9 @@ async function main() {
   $("btn-share").onclick = async () => {
     scheduleHash();
     await new Promise((r) => setTimeout(r, 300));
-    try { await navigator.clipboard.writeText(location.href); toast("🔗 Lien copié : il rouvre exactement cette vue"); }
-    catch { prompt("Copiez ce lien :", location.href); }
+    const url = shareUrl();
+    try { await navigator.clipboard.writeText(url); toast("🔗 Lien copié : il rouvre exactement cette vue"); }
+    catch { toast("Copiez l'adresse de la page : elle rouvre exactement cette vue"); }
   };
   $("loading").hidden = true;
   loop();

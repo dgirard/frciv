@@ -1,7 +1,7 @@
 // Help for everyone, starting with a 12-year-old: welcome screen, guided tour with a spotlight,
 // "help mode" (click any control to learn what it does), rich hover tooltips, plain-language
 // lens explanations, and one-click "missions" (personas) that configure the map.
-import { W, esc } from "./data.js";
+import { W, esc, hashParams } from "./data.js";
 import { S, shortName } from "./render.js";
 import { byId } from "./lenses.js";
 
@@ -136,7 +136,7 @@ export function startMission(id, atStep = 0) {
   cm.textContent = S.cityMode === "com" ? "🏘 Communes ≥ 30 000" : "🏙 Aires urbaines"; cm.classList.toggle("active", S.cityMode === "com");
   if (m.wonders != null) { S.showWonders = m.wonders; $("btn-wonders").classList.toggle("on", S.showWonders); }
   if (m.res != null) { S.showRes = m.res; $("btn-res").classList.toggle("on", S.showRes); }
-  const fromLink = new URLSearchParams(location.hash.slice(1)).has("v") && !missionStartedOnce;
+  const fromLink = hashParams().has("v") && !missionStartedOnce;
   missionStartedOnce = true;
   if (!fromLink) { app.select(null); app.fit(); }   // a shared link keeps its own view and selection
   document.body.classList.add("mission-on");
@@ -413,7 +413,7 @@ export function initHelp(a) {
     else if (k === "d") { app.openDuel(S.sel?.type === "city" ? S.sel.id : "001"); e.stopImmediatePropagation(); }
     else if (e.key === "?") { toggleHelpMode(); e.stopImmediatePropagation(); }
   }, true);
-  const p = new URLSearchParams(location.hash.slice(1));
+  const p = hashParams();
   if (p.get("mission")) { const [mid, st] = p.get("mission").split(":"); startMission(mid, Math.max(0, (+st || 1) - 1)); }
   else if (!store.get("frciv-welcomed") && !location.hash) setTimeout(openWelcome, 400);
 }
