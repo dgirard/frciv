@@ -10,6 +10,8 @@ const DEFAULT_ON = ["res", "merv", "front", "reseaux"];
 const urlExtra = {};   // mission, ouvert (modal)
 let applyingHash = false;
 import { initHelp } from "./help.js";
+import { initProvenance, sourceLineFor } from "./provenance.js";
+let provT = 0, provHex = -1;
 
 const $ = (id) => document.getElementById(id);
 let dirty = true;
@@ -276,7 +278,16 @@ function initInput() {
     else if (p.type === "city") UI.showTooltip(e.clientX, e.clientY, UI.cityTooltip(p.id));
     else if (p.type === "commune") UI.showTooltip(e.clientX, e.clientY, UI.communeTooltip(p.id));
     else if (p.type === "wonder") UI.showTooltip(e.clientX, e.clientY, UI.wonderTooltip(p.id));
-    else UI.showTooltip(e.clientX, e.clientY, UI.hexTooltip(p.id));
+    else {
+      UI.showTooltip(e.clientX, e.clientY, UI.hexTooltip(p.id));
+      // after 3 s on the same hex, the tooltip also tells where its figures come from
+      if (provHex !== p.id) {
+        provHex = p.id; clearTimeout(provT);
+        const cx = e.clientX, cy = e.clientY, id = p.id;
+        provT = setTimeout(() => { if (S.hover === id) UI.showTooltip(cx, cy, UI.hexTooltip(id) + sourceLineFor(S.lens)); }, 3000);
+      }
+    }
+    if (!p || p.type !== "hex") { provHex = -1; clearTimeout(provT); }
     cv.style.cursor = p && p.type !== "hex" ? "pointer" : "";
   });
   const up = (e) => {
@@ -382,6 +393,8 @@ async function main() {
   initInput();
   initZoomBar();
   initHelp(app);
+  initProvenance();
+  document.addEventListener("frciv:pedia", (e) => openPedia(e.detail));
   if (!location.hash.includes("v=")) fit(); // re-frame now that the floating menu state is known
   $("help-banner-keys").onclick = openHelp;
   readHash();

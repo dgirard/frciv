@@ -178,6 +178,10 @@ pour une question, générée à la demande, partageable par un lien.
 python3 serve.py        # http://localhost:8765, sans cache navigateur
 ```
 
+### D'où vient ce chiffre ?
+
+Survoler un nombre pendant 3 secondes (fiches, rendements, barre du haut, légende, Explorateur, duel, résultats électoraux) affiche sa source : jeu de données, définition, lien vers le producteur et une référence à copier. Un anneau doré se remplit pendant l'attente. Sur la carte, l'infobulle d'une case ajoute la source de la lentille active (`web/js/provenance.js`).
+
 ### Partager une vue
 
 L'adresse de la page décrit toujours ce qui est affiché ; le bouton **🔗 Partager** la copie. Paramètres après `#` :

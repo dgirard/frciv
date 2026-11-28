@@ -481,3 +481,22 @@ body.panel-open .z-scale { right: 478px; }
   body.panel-open .zoombar { right: 8px; }
   .z-scale { display: none; }
 }
+
+/* ---- provenance on hover ("D'où vient ce chiffre ?") ---------------------- */
+.prov-target { text-decoration: underline dotted rgba(212, 175, 55, .7); text-underline-offset: 3px; cursor: help; }
+.prov-ring { position: fixed; z-index: 70; width: 18px; height: 18px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#d4af37 var(--p, 0%), rgba(255, 255, 255, .12) 0); -webkit-mask: radial-gradient(circle 5px, transparent 98%, #000 100%); mask: radial-gradient(circle 5px, transparent 98%, #000 100%); }
+@property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.prov-ring.go { animation: prov-fill 3s linear forwards; }
+@keyframes prov-fill { from { --p: 0%; } to { --p: 100%; } }
+@media (prefers-reduced-motion: reduce) { .prov-ring.go { animation: none; --p: 50%; } }
+.prov-card { position: fixed; z-index: 71; width: 300px; padding: 12px 14px; border-radius: 8px; background: rgba(11, 19, 32, .97); border: 1px solid #d4af37; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); font-size: 13px; line-height: 1.45; color: #e2e8f0; }
+.prov-h { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #d4af37; margin-bottom: 6px; }
+.prov-v b { display: block; font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
+.prov-v span { color: #94a3b8; font-size: 12px; }
+.prov-src { margin-top: 8px; font-weight: 600; }
+.prov-src a { color: #f0d896; }
+.prov-card p { margin: 4px 0 0; color: #b6c2d2; font-size: 12.5px; }
+.prov-act { display: flex; gap: 6px; margin-top: 10px; }
+.prov-act .btn { height: 28px; font-size: 12px; padding: 0 9px; }
+.tooltip .tt-prov { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 11px; color: #d4af37; }

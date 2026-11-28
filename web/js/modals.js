@@ -18,7 +18,7 @@ const urlState = (v) => app.setUrlState?.("ouvert", v);
 document.addEventListener("click", (e) => { if (e.target.id === "modal" || e.target.closest("[data-close]")?.closest("#modal")) closeModal(); });
 
 // ---------------------------------------------------------------- Almanac
-const SOURCES = [
+export const SOURCES = [
   ["INSEE — Base du dossier complet", "Recensement 2023 (population, âges, emploi au lieu de travail, catégories sociales, diplômes, logement), Filosofi 2023, BTS salaires 2024, FLORES 2024, BPE 2025, état civil.", "https://www.insee.fr/fr/statistiques/5359146"],
   ["INSEE — Aires d'attraction des villes 2020", "Composition communale des 699 aires : chaque aire devient une cité.", "https://www.insee.fr/fr/information/4803954"],
   ["INSEE — Capacité d'hébergement touristique 2025", "Chambres d'hôtel et emplacements de camping par commune.", "https://www.insee.fr/fr/statistiques/2021703"],
@@ -483,6 +483,7 @@ export function openHelp() {
       <tr><td>Barre de zoom (à droite)</td><td>+ / − ; crans France, Région, Département, Ville, Quartier ; ⌂ toute la France ; ◎ centrer sur la sélection ; ⬚ zoom sur un rectangle</td></tr>
       <tr><td>Double-clic · Maj + double-clic · clic droit</td><td>Zoomer · dézoomer · dézoomer</td></tr>
       <tr><td>Maj + glisser</td><td>Zoomer sur le rectangle dessiné</td></tr>
+      <tr><td>Survoler un chiffre 3 secondes</td><td>« D'où vient ce chiffre ? » : source, définition, lien et référence à copier. Sur la carte, l'infobulle ajoute la source de la lentille.</td></tr>
       <tr><td><code>+</code> <code>−</code> <code>F</code> <code>Z</code> <code>X</code></td><td>Zoomer · dézoomer · toute la France · centrer sur la sélection · zoom rectangle</td></tr>
       <tr><td>Clic sur une bannière</td><td>Fiche de la cité (rendements, citoyens, quartiers, merveilles)</td></tr>
       <tr><td>Clic sur une case</td><td>Fiche de la case ; double-clic pour zoomer</td></tr>
