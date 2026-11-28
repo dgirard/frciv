@@ -259,6 +259,130 @@ serve.py             petit serveur local sans cache
 - Lacunes des sources : Orne et Tarn‑et‑Garonne absents du fichier du référendum 2005, Saône‑et‑Loire des législatives 2002.
 - Les familles politiques sont un regroupement des nuances du ministère ; la règle est détaillée dans l'Almanach.
 
+## Toutes les sources de données
+
+49 jeux de données publics, tous téléchargés et recalculés par `pipeline/` (les URL exactes sont dans `pipeline/fetch.py` et `pipeline/fetch_bdcarto.py`). Dans l'application, l'Almanach les liste aussi et le survol d'un chiffre pendant 3 secondes indique sa source.
+
+
+### Population, emploi, société
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [INSEE — Base du dossier complet](https://www.insee.fr/fr/statistiques/5359146) | RP 2023, Filosofi 2023, BTS 2024, FLORES 2024, BPE 2025, état civil 2025 | Population, âges, emploi au lieu de travail, catégories sociales, diplômes, logement, niveau de vie, pauvreté, salaires, équipements, navettes domicile-travail, migrations résidentielles | Licence Ouverte Etalab 2.0 |
+| [INSEE — Base du comparateur de territoires](https://www.insee.fr/fr/statistiques/2521169) | 2023 | Contrôle des agrégats par commune | Licence Ouverte Etalab 2.0 |
+| [INSEE — Aires d'attraction des villes 2020](https://www.insee.fr/fr/information/4803954) | composition au 01/01/2026 | Les 699 cités et leurs communes | Licence Ouverte Etalab 2.0 |
+| [INSEE — Capacité d'hébergement touristique](https://www.insee.fr/fr/statistiques/2021703) | 2025 | Chambres d'hôtel, campings, lentille Tourisme | Licence Ouverte Etalab 2.0 |
+| [INSEE — Fichier des prénoms (départements)](https://www.insee.fr/fr/statistiques/7633685) | 1900-2022 | Prénoms les plus donnés par département et décennie | Licence Ouverte Etalab 2.0 |
+| [INSEE — Code officiel géographique, mouvements des communes](https://www.insee.fr/fr/information/8377162) | 2025 | Communes fusionnées ramenées aux codes actuels | Licence Ouverte Etalab 2.0 |
+| [geo.api.gouv.fr — Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) | 2026 | Communes, centroïdes, surfaces, EPCI, communes déléguées | Licence Ouverte Etalab 2.0 |
+
+### Économie
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [URSSAF — Effectifs salariés commune × APE](https://open.urssaf.fr/explore/dataset/etablissements-et-effectifs-salaries-au-niveau-commune-x-ape-last/) | 2024 | Quartiers spécialisés et spécialités emblématiques | Licence Ouverte Etalab 2.0 |
+| [Eurostat — PIB par région NUTS 3 (nama_10r_3gdp)](https://ec.europa.eu/eurostat/databrowser/view/nama_10r_3gdp/default/table) | 2024 | Rendement Or (PIB par département, ventilé par emplois) | CC BY 4.0 |
+| [DGFiP — Comptes individuels des communes](https://data.economie.gouv.fr/explore/dataset/comptes-individuels-des-communes-fichier-global-2025/) | 2025 | Dépenses, dette, investissement, personnel, taux de taxe foncière | Licence Ouverte Etalab 2.0 |
+
+### Territoire et relief
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [IGN Géoplateforme — Corine Land Cover 2018 (métropole et DROM)](https://geoservices.ign.fr/) | 2018 | Terrain, paysages, forêts, vignes, ressources | Copernicus (accès libre) |
+| [IGN — BD CARTO V5 (WFS Géoplateforme)](https://geoservices.ign.fr/bdcarto) | 2026 | Cours d'eau de 15 m de large ou plus, autoroutes et routes nationales | Licence Ouverte Etalab 2.0 |
+| [AWS Terrain Tiles (Mapzen : SRTM, EU-DEM…)](https://registry.opendata.aws/terrain-tiles/) | — | Altitude, relief, collines et montagnes | voir attributions Mapzen |
+| [Natural Earth 1:10m](https://www.naturalearthdata.com/) | v5.1 | Voies ferrées | Domaine public |
+| [france-geojson (Grégoire David)](https://github.com/gregoiredavid/france-geojson) | — | Contours des départements et régions (métropole et outre-mer) | Licence Ouverte Etalab 2.0 |
+
+### Climat et risques
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [Météo-France — Données climatologiques de base mensuelles](https://www.data.gouv.fr/fr/datasets/donnees-climatologiques-de-base-mensuelles/) | 1950-2025 | Normales 1991-2020, amplitudes, variations sur 1 à 50 ans, réchauffement, pluies intenses | Licence Ouverte Etalab 2.0 |
+| [Géorisques — Base GASPAR](https://www.georisques.gouv.fr/donnees/bases-de-donnees/base-gaspar) | nov. 2026 | Catastrophes naturelles, inondations, sécheresses, plans de prévention (PPRI), atlas des zones inondables | Licence Ouverte Etalab 2.0 |
+| [ASN / IRSN — Potentiel radon des communes](https://www.data.gouv.fr/fr/datasets/connaitre-le-potentiel-radon-de-ma-commune/) | 2019 | Lentille Potentiel radon | Licence Ouverte Etalab 2.0 |
+
+### Élections
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [Ministère de l'Intérieur — Données des élections agrégées](https://www.data.gouv.fr/fr/datasets/donnees-des-elections-agregees/) | 1999-2026 | Présidentielles, législatives, européennes, municipales par bureau de vote | Licence Ouverte Etalab 2.0 |
+| [Ministère de l'Intérieur — Référendums de 2000 et 2005 par bureau de vote](https://www.data.gouv.fr/fr/datasets/referendum-de-2005-resultats-par-bureaux-de-vote/) | 2000, 2005 | Quinquennat et traité constitutionnel européen | Licence Ouverte Etalab 2.0 |
+| [Ministère de l'Intérieur — Répertoire national des élus](https://www.data.gouv.fr/fr/datasets/repertoire-national-des-elus-1/) | nov. 2026 | Maires, conseillères municipales, âge des maires | Licence Ouverte Etalab 2.0 |
+
+### Logement
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [DVF — Statistiques des valeurs foncières (data.gouv.fr / DGFiP)](https://www.data.gouv.fr/fr/datasets/statistiques-dvf/) | 10 derniers semestres | Prix médians au m² | Licence Ouverte Etalab 2.0 |
+| [Ministère de la Transition écologique — Carte des loyers](https://www.data.gouv.fr/fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/) | 2025 | Loyers d'annonce au m² (appartements, maisons) | Licence Ouverte Etalab 2.0 |
+| [ADEME — Diagnostics de performance énergétique, agrégats par commune](https://www.data.gouv.fr/fr/datasets/diagnostics-de-performance-energetique-dpe-des-logements-en-france-agregats-par-commune-departement-et-region-2026/) | 2026 | Passoires thermiques (F, G) | Licence Ouverte Etalab 2.0 |
+| [Cadastre DGFiP — Piscines par commune (extraction C. Quest)](https://www.data.gouv.fr/fr/datasets/nombre-de-piscines-par-communes-extrait-du-plan-cadastral/) | 2022 | Piscines privées | ODbL |
+| [ANCT — Quartiers prioritaires de la politique de la ville](https://www.data.gouv.fr/fr/datasets/quartiers-prioritaires-de-la-politique-de-la-ville-qpv/) | 2024 | Nombre et noms des QPV | Licence Ouverte Etalab 2.0 |
+
+### Santé
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [DREES — Accessibilité potentielle localisée aux médecins généralistes](https://www.data.gouv.fr/fr/datasets/accessibilite-potentielle-localisee-apl-aux-professionnels-de-sante/) | 2024 | Accès aux généralistes (déserts médicaux) | Licence Ouverte Etalab 2.0 |
+| [Ministère de la Santé — FINESS, établissements géolocalisés](https://www.data.gouv.fr/fr/datasets/finess-extraction-du-fichier-des-etablissements/) | mai 2026 | Hôpitaux et cliniques, EHPAD, pharmacies | Licence Ouverte Etalab 2.0 |
+
+### Sécurité
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [SSMSI — Bases statistiques de la délinquance enregistrée](https://www.data.gouv.fr/fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales/) | 2025 | Violences, vols, cambriolages, stupéfiants, escroqueries | Licence Ouverte Etalab 2.0 |
+| [ONISR — Accidents corporels de la circulation (BAAC)](https://www.data.gouv.fr/fr/datasets/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2025/) | 2023-2025 | Accidents, tués, hospitalisés | Licence Ouverte Etalab 2.0 |
+
+### Éducation et culture
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [Éducation nationale — Indices de position sociale des écoles](https://www.data.gouv.fr/fr/datasets/indices-de-position-sociale-des-ecoles-a-partir-de-2022/) | 2024-25 | IPS moyen, part du privé | Licence Ouverte Etalab 2.0 |
+| [MESR — Effectifs d'étudiants inscrits (SISE)](https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-sise-effectifs-d-etudiants-inscrits-esr-public/) | 2024-25 | Étudiants, universités-merveilles | Licence Ouverte Etalab 2.0 |
+| [Ministère de la Culture — Base Mérimée (monuments historiques)](https://www.data.gouv.fr/fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-2/) | 2024 | Rendements Culture et Foi, châteaux | Licence Ouverte Etalab 2.0 |
+| [Ministère de la Culture — Fréquentation des Musées de France](https://www.data.gouv.fr/fr/datasets/frequentation-des-musees-de-france-1/) | dernière année connue | Musées-merveilles, lentille Musées | Licence Ouverte Etalab 2.0 |
+| [Ministère de la Culture — Liste des festivals](https://www.data.gouv.fr/fr/datasets/liste-des-festivals-en-france/) | 2025 | Festivals par commune | Licence Ouverte Etalab 2.0 |
+
+### Énergie
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [ODRE — Registre national des installations de production et de stockage d'électricité](https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/) | 31/12/2024 | Production électrique, centrales, ressources (uranium, hydro, vent, soleil) | Licence Ouverte Etalab 2.0 |
+| [Agence ORE — Consommation annuelle d'électricité et de gaz par commune](https://www.data.gouv.fr/fr/datasets/consommation-annuelle-delectricite-et-gaz-par-commune/) | 2024 | Consommations résidentielles, chauffage électrique | Licence Ouverte Etalab 2.0 |
+
+### Mobilité et équipements
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [SNCF — Fréquentation des gares et liste des gares de voyageurs](https://ressources.data.sncf.com/explore/dataset/frequentation-gares/) | 2025 | Grandes gares, lentille Gares | ODbL |
+| [Eurostat — Trafic de passagers des aéroports (avia_paoa)](https://ec.europa.eu/eurostat/databrowser/view/avia_paoa/default/table) | 2022-2025 | Passagers par aéroport | CC BY 4.0 |
+| [OurAirports](https://ourairports.com/data/) | 2026 | Position et type des aéroports | Domaine public |
+| [data.gouv.fr — Base nationale des IRVE](https://www.data.gouv.fr/fr/datasets/base-nationale-des-irve-infrastructures-de-recharge-pour-vehicules-electriques/) | nov. 2026 | Bornes de recharge électrique | Licence Ouverte Etalab 2.0 |
+| [Ecolab (MTE) — Aménagements cyclables sécurisés](https://www.data.gouv.fr/fr/datasets/kilometrage-damenagements-cyclables-securises-pistes-cyclables-et-voies-vertes/) | 2025 | Kilomètres de pistes cyclables | Licence Ouverte Etalab 2.0 |
+| [ARCEP — Déploiement du très haut débit fixe](https://www.data.gouv.fr/fr/datasets/le-marche-du-haut-et-tres-haut-debit-fixe-deploiements/) | T2 2026 | Locaux raccordables à la fibre | Licence Ouverte Etalab 2.0 |
+| [Ministère des Sports — Data ES, équipements sportifs](https://www.data.gouv.fr/fr/datasets/data-es-recensement-des-equipements-sportifs-et-lieux-de-pratique-complet/) | 2026 | Équipements sportifs, piscines publiques | Licence Ouverte Etalab 2.0 |
+
+### Agriculture
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [Agence Bio / Ecolab — Part de la SAU en agriculture biologique](https://www.data.gouv.fr/fr/datasets/part-de-la-surface-agricole-en-agriculture-biologique-dans-la-surface-agricole-utile/) | 2024 | Lentille Agriculture biologique | Licence Ouverte Etalab 2.0 |
+
+### Programmes publics
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [ANCT — Petites villes de demain](https://www.data.gouv.fr/fr/datasets/programme-petites-villes-de-demain/) | 2026 | Communes lauréates | Licence Ouverte Etalab 2.0 |
+| [ANCT / Caisse des Dépôts — Action cœur de ville](https://www.data.gouv.fr/fr/datasets/listes-des-villes-action-coeur-de-ville/) | 2026 | Villes du programme | Licence Ouverte Etalab 2.0 |
+| [ANCT — Structures labellisées France services](https://www.data.gouv.fr/fr/datasets/liste-des-structures-labellisees-france-services/) | nov. 2026 | Guichets France services | Licence Ouverte Etalab 2.0 |
+
+### Merveilles
+
+| Jeu de données | Millésime | Utilisé pour | Licence |
+|---|---|---|---|
+| [Wikidata](https://query.wikidata.org/) | 2026 | Patrimoine mondial UNESCO, parcs nationaux et régionaux, cathédrales, ports, bases militaires, stations de ski | CC0 |
+
 ## Crédits et licence
 
 Idée originale : [usaciv](https://karpathy.ai/usaciv/) d'Andrej Karpathy. Code écrit avec Claude Code (Anthropic) ;
