@@ -1,8 +1,10 @@
 # frciv — la France comme une carte de jeu de stratégie
 
 > La France dessinée comme une partie de *4X* : la métropole en 6 600 hexagones de 10 km, les cinq départements d'outre-mer
-> en cartouches, 699 cités, des merveilles,
-> des ressources, plus de 80 « lentilles »… et derrière chaque pixel, une donnée publique réelle.
+> en cartouches (près de 8 000 cases en tout), 699 cités, des merveilles, des ressources, plus de 100 « lentilles »…
+> et derrière chaque chiffre, une donnée publique réelle dont la source s'affiche au survol.
+
+**Essayer en ligne** : [l'artefact claude.ai](https://claude.ai/artifact/PxMeFigdcNho65KbimiNt3) · **En local** :
 
 ```bash
 python3 serve.py        # puis http://localhost:8765
@@ -37,11 +39,17 @@ Toute l'application est sortie de cette suite de demandes (orthographe d'origine
    trouver […] Proposer aussi des persona […] je te laisse remettre en cause ce que j'ai dit […] Tu peux utiliser gemini
    carbon pour valider l'UX […] Ajouter les données meteo (plus grand gradiant de temperature dans l'année, plus grosse
    modification de gradian en un an / 5 ans / 10 ans / 20 ans / 50 ans), la pluviométrie, les inondations »*
-5. Quelques retouches d'interface : *« plutot en menu flottant »*, *« garder le menu ouvert »*.
+5. *« peux-tu rajouter les dom-toms, trouve une maniere de les rajouter »*
+6. *« Regarde si il y a d'autres données que tu peux recuperer et met a jour la map »* (en montrant
+   [franceciv](https://mathieuastruc.com/franceciv/) de Mathieu Astruc), puis *« c'est pas terrible. valider avec gemini carbon »*
+7. Des retouches d'usage : *« plutot en menu flottant »*, *« garder le menu ouvert »*, *« lorsque l'on puisse echanger une url
+   avec # pour retrouver les parametre selectionné »*, *« des possibilités qui permettent de zoomer dezoomer facilelment »*,
+   *« Lorsque l'on survole un nombre au bout de 3s donner l'orgine de la data »*.
 
 L'agent a fait le reste : trouver les jeux de données, les télécharger, les comprendre, les réconcilier sur une même grille,
 écrire le pipeline Python et le client web, se relire sur captures d'écran, et faire relire l'UX par un autre modèle
-(**Gemini 4 Carbon**, deux passes de revue sur captures d'écran, dont les recommandations ont été appliquées).
+(**Gemini 4 Carbon**, quatre passes de revue sur captures d'écran, dont les recommandations ont été appliquées : la note
+UX/UI est passée de 4,5 à 8/10 lors de la refonte).
 
 ### Ce que contient la carte
 
@@ -60,10 +68,12 @@ L'agent a fait le reste : trouver les jeux de données, les télécharger, les c
 | Lentilles (80+) | population, économie, société, immobilier, sécurité, santé, finances locales, énergie, mobilité, climat 1950‑2025, risques, élections 1999‑2026 |
 
 Et autour : fiches de villes, de communes, de départements et de cases ; un **Explorateur** (tableau + nuage de points sur
-96 départements, 268 communes ou les grandes aires, avec toutes les colonnes électorales) ; des **Conseillers** qui
+101 départements, 287 communes ou les grandes aires, avec toutes les colonnes électorales) ; des **Conseillers** qui
 racontent les faits marquants ; un **Almanach** qui documente chaque règle et chaque source ; et, pour les débutants,
 un menu flottant de **missions** en un clic, une visite guidée, un mode aide, des explications « 💡 En clair », 🎲 un
-record au hasard, 🥇/🧊 les records de chaque lentille et ⚔️ des duels de villes.
+record au hasard, 🥇/🧊 les records de chaque lentille et ⚔️ des duels de villes. Une barre de zoom (crans France →
+Quartier, zoom sur rectangle), une URL qui garde toute la vue pour la partager, et « D'où vient ce chiffre ? » au survol
+de n'importe quel nombre complètent l'ensemble.
 
 ### D'où viennent les données
 
@@ -167,8 +177,9 @@ pour une question, générée à la demande, partageable par un lien.
 - **Ajouter une mission** : un objet dans le tableau `MISSIONS` de `web/js/help.js` (titre, question, étapes = lentilles).
 - **Faire la même chose ailleurs** : une autre région, un autre pays, une entreprise. La recette est la même :
   une question, des sources ouvertes, une grille commune, un almanach.
-- **Pistes ouvertes** : les collectivités d'outre-mer, les rivières et le réseau ferré, la qualité de l'air, les régionales et
-  départementales, un mode « ma commune dans le temps », un déploiement public (GitHub Pages, Cloudflare Pages).
+- **Pistes ouvertes** : les collectivités d'outre-mer, la qualité de l'air, les régionales et départementales, les flux de
+  marchandises entre régions, un mode « ma commune dans le temps », des icônes dessinées à la place des emojis, un
+  déploiement sur GitHub Pages pour des liens partageables lisibles.
 
 ---
 
@@ -178,13 +189,27 @@ pour une question, générée à la demande, partageable par un lien.
 python3 serve.py        # http://localhost:8765, sans cache navigateur
 ```
 
+Ou directement en ligne : [artefact claude.ai](https://claude.ai/artifact/PxMeFigdcNho65KbimiNt3) (même code, mêmes données).
+
+### Se déplacer et zoomer
+
+| Geste | Effet |
+|---|---|
+| Glisser, molette, pincer | Déplacer, zoomer |
+| Barre de zoom à droite | + / − ; crans France, Région, Département, Ville, Quartier ; ⌂ toute la France ; ◎ centrer sur la sélection ; ⬚ zoom sur un rectangle |
+| Double-clic · Maj + double-clic · clic droit | Zoomer · dézoomer · dézoomer |
+| Maj + glisser | Zoomer sur le rectangle dessiné |
+| Touches `+` `−` `F` `Z` `X` | Zoomer, dézoomer, toute la France, centrer sur la sélection, zoom rectangle |
+| `/` · `L` · `C` · `N` · `?` | Recherche · toutes les lentilles · aires ou communes · fleuves et routes · mode aide |
+
 ### D'où vient ce chiffre ?
 
 Survoler un nombre pendant 3 secondes (fiches, rendements, barre du haut, légende, Explorateur, duel, résultats électoraux) affiche sa source : jeu de données, définition, lien vers le producteur et une référence à copier. Un anneau doré se remplit pendant l'attente. Sur la carte, l'infobulle d'une case ajoute la source de la lentille active (`web/js/provenance.js`).
 
 ### Partager une vue
 
-L'adresse de la page décrit toujours ce qui est affiché ; le bouton **🔗 Partager** la copie. Paramètres après `#` :
+L'adresse de la page décrit toujours ce qui est affiché ; le bouton **🔗 Partager** la copie. Dans un artefact claude.ai,
+qui ne transmet qu'une ancre simple, le même état est encodé en `#s-…` ; les deux formes sont acceptées. Paramètres après `#` :
 
 | Paramètre | Exemple | Rôle |
 |---|---|---|
@@ -196,14 +221,14 @@ L'adresse de la page décrit toujours ce qui est affiché ; le bouton **🔗 Par
 | `mission` | `mission=climat:2` | mission et étape |
 | `ouvert` | `ouvert=explorateur:commune:income:abs_2022_pres_t1`, `ouvert=duel:005:002`, `ouvert=almanach:Élections`, `ouvert=conseillers` | fenêtre ouverte |
 
-Le site est 100 % statique (`web/`, environ 12 Mo de données JSON), sans étape de build : il se déploie tel quel sur
+Le site est 100 % statique (`web/`, environ 16 Mo de données JSON), sans étape de build : il se déploie tel quel sur
 n'importe quel hébergeur. Liens directs utiles : `#mission=vacances`, `#lens=clim_warm`, `#villes=communes&sel=commune:31555`.
 
 ## Reconstruire les données
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python \
-  requests pandas numpy pillow pyproj shapely pyarrow scipy python-calamine dbfread
+  requests pandas numpy pillow pyproj shapely pyarrow scipy python-calamine dbfread pyshp openpyxl
 .venv/bin/python pipeline/fetch.py          # télécharge les sources dans raw/ (~2 Go, non versionné)
 .venv/bin/python pipeline/fetch_bdcarto.py  # cours d'eau ≥ 15 m, autoroutes et nationales (IGN BD CARTO, WFS)
 .venv/bin/python pipeline/extract_insee.py  # 92 M de lignes INSEE -> build/insee_wide.parquet
@@ -233,6 +258,7 @@ curl -o RF00_BVot.txt https://static.data.gouv.fr/resources/referendum-de-2000-r
 ```
 pipeline/            Python : téléchargement, extraction, réconciliation sur la grille, export JSON
   fetch.py           toutes les sources (cache local dans raw/)
+  fetch_bdcarto.py   cours d'eau, autoroutes et nationales de la BD CARTO (WFS IGN)
   build.py           grille hexagonale Lambert-93, terrain, cités, quartiers, merveilles, ressources
   elections.py       familles politiques, agrégation commune/département/hexagone
   extra.py           immobilier, sécurité, écoles, élus, accidents, fibre, radon, QPV, festivals, prénoms
@@ -243,21 +269,27 @@ web/                 client statique, JavaScript sans dépendance
   js/render.js       rendu canvas : hexagones, côtes, frontières, bannières, merveilles, épingles de records
   js/lenses.js       catalogue des lentilles, palettes, formats
   js/ui.js           fiches, infobulles, recherche, légende
+  js/provenance.js   « D'où vient ce chiffre ? » : source de chaque nombre au survol
   js/modals.js       Almanach, Explorateur, Conseillers, Duel
   js/elections.js    graphiques d'évolution et lentilles électorales
   js/help.js         menu flottant, missions, visite guidée, mode aide, « En clair », surprise
+  js/main.js         caméra, zoom (barre, rectangle, gestes), état dans l'URL, partage
+  js/data.js         chargement des données, encodage de l'URL
 serve.py             petit serveur local sans cache
 ```
 
 ## Limites connues
 
-- Les cinq DROM sont en cartouches à des échelles différentes (cases de 2,5 km à Mayotte, 3,3 à 4 km aux Antilles et à La Réunion, 15 km en Guyane) : comparez des taux, pas des totaux par case. Les collectivités d'outre-mer (Saint-Pierre-et-Miquelon, Saint-Martin, Saint-Barthélemy, Polynésie, Nouvelle-Calédonie, Wallis-et-Futuna) ne sont pas cartographiées : la plupart des sources INSEE ne les couvrent pas.
+- Les cinq DROM sont en cartouches à des échelles différentes (îles agrandies ×3 à ×4, Guyane réduite ×0,8 ; cases de 2,5 km à Mayotte à 12,5 km en Guyane, barre de 10 km dans chaque cartouche) : comparez des taux, pas des totaux par case. Les collectivités d'outre-mer (Saint-Pierre-et-Miquelon, Saint-Martin, Saint-Barthélemy, Polynésie, Nouvelle-Calédonie, Wallis-et-Futuna) ne sont pas cartographiées : la plupart des sources INSEE ne les couvrent pas.
 - Outre-mer : Corine ne couvre que la bande côtière de la Guyane (intérieur classé en forêt d'après le contour du département), Météo-France ne publie pas de série mensuelle pour Mayotte, Filosofi ne publie pas de revenus communaux en Martinique, en Guyane et à Mayotte.
 - Une commune est rattachée à une seule case (celle de son centroïde) ; le PIB par commune est une ventilation, pas une mesure.
 - Corine est lu à travers le rendu WMS de l'IGN puis reclassé couleur par couleur : seuils prudents sur les ressources.
 - Le climat est interpolé entre stations ; l'ensoleillement ne repose que sur ~120 stations.
 - Lacunes des sources : Orne et Tarn‑et‑Garonne absents du fichier du référendum 2005, Saône‑et‑Loire des législatives 2002.
 - Les familles politiques sont un regroupement des nuances du ministère ; la règle est détaillée dans l'Almanach.
+- La source affichée au survol d'un chiffre est retrouvée d'après son libellé : un libellé inhabituel peut renvoyer à une source trop générale.
+- Les voies ferrées viennent de Natural Earth (réseau simplifié) ; fleuves et routes de la BD CARTO ne couvrent pas tous les DROM.
+- Dans l'artefact claude.ai, l'adresse ne suit l'ancre que sur la page de l'artefact elle-même ; ailleurs, utiliser le bouton Partager.
 
 ## Toutes les sources de données
 
