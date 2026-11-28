@@ -480,6 +480,10 @@ export function openHelp() {
   openModal(`<div class="mh"><h2>Aide</h2></div><div class="pedia" style="grid-template-columns:1fr"><article>
     <table>
       <tr><td>Glisser · molette · pincer</td><td>Déplacer et zoomer</td></tr>
+      <tr><td>Barre de zoom (à droite)</td><td>+ / − ; crans France, Région, Département, Ville, Quartier ; ⌂ toute la France ; ◎ centrer sur la sélection ; ⬚ zoom sur un rectangle</td></tr>
+      <tr><td>Double-clic · Maj + double-clic · clic droit</td><td>Zoomer · dézoomer · dézoomer</td></tr>
+      <tr><td>Maj + glisser</td><td>Zoomer sur le rectangle dessiné</td></tr>
+      <tr><td><code>+</code> <code>−</code> <code>F</code> <code>Z</code> <code>X</code></td><td>Zoomer · dézoomer · toute la France · centrer sur la sélection · zoom rectangle</td></tr>
       <tr><td>Clic sur une bannière</td><td>Fiche de la cité (rendements, citoyens, quartiers, merveilles)</td></tr>
       <tr><td>Clic sur une case</td><td>Fiche de la case ; double-clic pour zoomer</td></tr>
       <tr><td><code>/</code> ou <code>Ctrl K</code></td><td>Recherche</td></tr>

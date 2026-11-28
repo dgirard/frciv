@@ -49,6 +49,17 @@
     </div>
   </div>
 
+  <nav id="zoombar" class="zoombar panel" aria-label="Zoom">
+    <button id="z-in" class="zb" aria-label="Zoomer">+</button>
+    <div id="z-levels" class="z-levels"></div>
+    <button id="z-out" class="zb" aria-label="Dézoomer">−</button>
+    <span class="z-sep"></span>
+    <button id="z-home" class="zb" aria-label="Toute la France">⌂</button>
+    <button id="z-sel" class="zb" aria-label="Centrer sur la sélection">◎</button>
+    <button id="z-box" class="zb" aria-label="Zoomer sur une zone">⬚</button>
+  </nav>
+  <div id="z-rect" class="z-rect" hidden></div>
+  <div id="z-scale" class="z-scale"><i></i><span></span></div>
   <div id="minimap-wrap" class="panel"><canvas id="minimap" aria-label="Mini-carte"></canvas></div>
   <div id="search-results" class="panel search-results" hidden></div>
   <div id="report" class="panel report" hidden></div>

@@ -16,7 +16,7 @@ let dirty = true;
 const redraw = () => { dirty = true; };
 
 function loop() {
-  if (dirty) { dirty = false; draw(); }
+  if (dirty) { dirty = false; draw(); updateZoomUI(); }
   requestAnimationFrame(loop);
 }
 
@@ -38,9 +38,51 @@ function zoomAt(sx, sy, f) {
   redraw(); scheduleHash();
 }
 let anim = null;
-function flyTo(x, y, s) {
+// Named zoom levels (camera scale in px per km) used by the zoom bar
+const LEVELS = [["France", null], ["Région", 2.2], ["Département", 4.5], ["Ville", 10], ["Quartier", 24]];
+function smoothZoom(f, sx = S.w / 2, sy = S.h / 2) {
+  const [wx, wy] = toWorld(sx, sy);
+  const s = Math.max(MIN_S, Math.min(MAX_S, S.cam.s * f));
+  // keep the point under (sx, sy) fixed at the end of the animation
+  flyTo(wx - (sx - S.w / 2) / s, wy - (sy - S.h / 2) / s, s, 280);
+}
+function zoomToLevel(i) {
+  const s = LEVELS[i][1];
+  if (s == null) { const c = { ...S.cam }; fit(); const t = { ...S.cam }; Object.assign(S.cam, c); flyTo(t.x, t.y, t.s); return; }
+  // centre on the selection if any, else on the screen centre
+  const [x, y] = selectionCenter() || [S.cam.x, S.cam.y];
+  flyTo(x, y, s);
+}
+function selectionCenter() {
+  const sel = S.sel; if (!sel) return null;
+  if (sel.type === "city") { const c = W.cityById.get(sel.id); return c && [c.x, c.y]; }
+  if (sel.type === "commune") { const c = W.communeByCode.get(sel.id); return c && [c.x, c.y]; }
+  if (sel.type === "hex") return [W.x[sel.id], W.y[sel.id]];
+  if (sel.type === "wonder") { const w = W.wonders[sel.id]; return w && [w.x, w.y]; }
+  if (sel.type === "dept") {
+    const hs = W.deptHexes.get(sel.id) || []; if (!hs.length) return null;
+    let x = 0, y = 0; hs.forEach((i) => { x += W.x[i]; y += W.y[i]; }); return [x / hs.length, y / hs.length];
+  }
+  return null;
+}
+function fitBox(x0, y0, x1, y1, pad = 40) {
+  const s = Math.max(MIN_S, Math.min(MAX_S, Math.min((S.w - pad * 2) / Math.max(1, x1 - x0), (S.h - 140) / Math.max(1, y1 - y0))));
+  flyTo((x0 + x1) / 2, (y0 + y1) / 2, s);
+}
+function updateZoomUI() {
+  const s = S.cam.s;
+  let cur = 0; LEVELS.forEach(([, v], i) => { if (v != null && s >= v * 0.8) cur = i; });
+  document.querySelectorAll("#z-levels button").forEach((b, i) => b.classList.toggle("on", i === cur));
+  $("z-sel").disabled = !S.sel;
+  // scale bar: a round distance close to 90 px
+  const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+  const km = nice.find((k) => k * s >= 60) || 500;
+  $("z-scale").querySelector("i").style.width = km * s + "px";
+  $("z-scale").querySelector("span").textContent = `${km} km`;
+}
+function flyTo(x, y, s, dur = 650) {
   const a = { ...S.cam }, b = { x, y, s: s ?? Math.max(S.cam.s, 6) };
-  const t0 = performance.now(), dur = 650;
+  const t0 = performance.now();
   cancelAnimationFrame(anim);
   const step = (t) => {
     const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -175,12 +217,30 @@ function pick(sx, sy) {
   return i != null ? { type: "hex", id: i } : null;
 }
 
+let boxMode = false;
+function setBoxMode(on) { boxMode = on; $("z-box")?.classList.toggle("on", on); $("map").classList.toggle("boxing", on); }
+function initZoomBar() {
+  $("z-levels").innerHTML = LEVELS.map(([n], i) => `<button class="zl" data-i="${i}"><i></i><span>${n}</span></button>`).join("");
+  document.querySelectorAll("#z-levels button").forEach((b) => b.addEventListener("click", () => zoomToLevel(+b.dataset.i)));
+  $("z-in").onclick = () => smoothZoom(1.8);
+  $("z-out").onclick = () => smoothZoom(1 / 1.8);
+  $("z-home").onclick = () => zoomToLevel(0);
+  $("z-sel").onclick = () => { const c = selectionCenter(); if (c) flyTo(c[0], c[1], Math.max(S.cam.s, S.sel.type === "dept" ? 4.5 : 9)); };
+  $("z-box").onclick = () => setBoxMode(!boxMode);
+}
 // ---------------------------------------------------------------- input
 function initInput() {
   const cv = $("map");
   const pointers = new Map();
   let down = null, moved = false, pinch0 = null;
+  let box = null;
+  const rect = $("z-rect");
   cv.addEventListener("pointerdown", (e) => {
+    if ((e.shiftKey || boxMode) && e.button === 0) {
+      box = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId);
+      Object.assign(rect.style, { left: box.x + "px", top: box.y + "px", width: "0px", height: "0px" }); rect.hidden = false;
+      return;
+    }
     cv.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     down = { x: e.clientX, y: e.clientY, cx: S.cam.x, cy: S.cam.y }; moved = false;
@@ -190,6 +250,11 @@ function initInput() {
     }
   });
   cv.addEventListener("pointermove", (e) => {
+    if (box) {
+      const x = Math.min(box.x, e.clientX), y = Math.min(box.y, e.clientY);
+      Object.assign(rect.style, { left: x + "px", top: y + "px", width: Math.abs(e.clientX - box.x) + "px", height: Math.abs(e.clientY - box.y) + "px" });
+      return;
+    }
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2 && pinch0) {
       const [a, b] = [...pointers.values()];
@@ -215,10 +280,17 @@ function initInput() {
     cv.style.cursor = p && p.type !== "hex" ? "pointer" : "";
   });
   const up = (e) => {
+    if (box) {
+      rect.hidden = true;
+      const [x0, y0] = toWorld(Math.min(box.x, e.clientX), Math.min(box.y, e.clientY));
+      const [x1, y1] = toWorld(Math.max(box.x, e.clientX), Math.max(box.y, e.clientY));
+      if (Math.abs(e.clientX - box.x) > 12 && Math.abs(e.clientY - box.y) > 12) fitBox(x0, y0, x1, y1, 0);
+      box = null; setBoxMode(false); return;
+    }
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch0 = null;
     cv.classList.remove("dragging");
-    if (down && !moved && pointers.size === 0) {
+    if (down && !moved && pointers.size === 0 && e.button === 0) {
       const p = pick(e.clientX, e.clientY);
       select(p);
     }
@@ -228,7 +300,9 @@ function initInput() {
   cv.addEventListener("pointercancel", up);
   cv.addEventListener("pointerleave", () => { S.hover = -1; UI.hideTooltip(); redraw(); });
   cv.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
-  cv.addEventListener("dblclick", (e) => zoomAt(e.clientX, e.clientY, 2));
+  // double-click zooms in, Shift + double-click (or right double-click) zooms out
+  cv.addEventListener("dblclick", (e) => smoothZoom(e.shiftKey ? 0.5 : 2, e.clientX, e.clientY));
+  cv.addEventListener("contextmenu", (e) => { e.preventDefault(); smoothZoom(0.5, e.clientX, e.clientY); });
 
   $("minimap").addEventListener("click", (e) => {
     const r = e.target.getBoundingClientRect();
@@ -270,8 +344,11 @@ function initInput() {
     else if (k === "?") openHelp();
     else if (k === "0") setLens(null);
     else if (/^[1-7]$/.test(k)) setLens(QUICK[+k - 1] === S.lens ? null : QUICK[+k - 1]);
-    else if (k === "+" || k === "=") zoomAt(S.w / 2, S.h / 2, 1.4);
-    else if (k === "-") zoomAt(S.w / 2, S.h / 2, 1 / 1.4);
+    else if (k === "+" || k === "=") smoothZoom(1.6);
+    else if (k === "-" || k === "_") smoothZoom(1 / 1.6);
+    else if (kl === "f") zoomToLevel(0);
+    else if (kl === "z") $("z-sel").click();
+    else if (kl === "x") $("z-box").click();
     else if (k.startsWith("Arrow")) {
       const d = 120 / S.cam.s;
       if (k === "ArrowLeft") S.cam.x -= d; if (k === "ArrowRight") S.cam.x += d; if (k === "ArrowUp") S.cam.y -= d; if (k === "ArrowDown") S.cam.y += d;
@@ -303,6 +380,7 @@ async function main() {
   UI.initUI(app); initModals(app);
   UI.buildTopbar(); UI.buildLensDock(); UI.initSearch();
   initInput();
+  initZoomBar();
   initHelp(app);
   if (!location.hash.includes("v=")) fit(); // re-frame now that the floating menu state is known
   $("help-banner-keys").onclick = openHelp;

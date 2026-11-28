@@ -15,6 +15,7 @@ const HELP = {
   "btn-tour": ["▶ Visite express", "Six étapes pour découvrir les commandes de la carte, avec un projecteur.", ""],
   "btn-guide": ["🧭 Guide", "Le point de départ : ce qu'on trouve sur la carte, une visite guidée et des missions toutes prêtes.", "G"],
   "btn-personas": ["🎯 Missions", "Choisis ce que tu veux faire (trouver où vivre, préparer des vacances, comprendre les élections…) : la carte se règle toute seule et te propose les bonnes étapes.", "M"],
+  "zoombar": ["🔍 Zoom", "+ et − pour zoomer ou dézoomer ; les crans France, Région, Département, Ville, Quartier sautent directement à une échelle ; ⌂ revient à toute la France ; ◎ centre sur ce que tu as sélectionné ; ⬚ puis dessine un rectangle pour zoomer dessus. Raccourcis : molette, double-clic (Maj + double-clic ou clic droit pour dézoomer), pincer sur mobile.", "+ − F Z X"],
   "btn-share": ["🔗 Partager", "Copie un lien qui rouvre exactement ce que tu vois : la carte, le zoom, la lentille, la ville ouverte, la mission, l'Explorateur…", ""],
   "btn-duel": ["⚔️ Duel de villes", "Compare deux villes comme des cartes à jouer : habitants, soleil, monuments, prix… Une couronne 👑 pour la gagnante de chaque ligne.", "D"],
   "btn-surprise": ["🎲 Surprends-moi", "Tire un record de France au hasard (le plus haut, le plus pluvieux, le plus de châteaux…) et y emmène la carte.", "S"],
