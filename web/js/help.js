@@ -1,7 +1,7 @@
 // Help for everyone, starting with a 12-year-old: welcome screen, guided tour with a spotlight,
 // "help mode" (click any control to learn what it does), rich hover tooltips, plain-language
 // lens explanations, and one-click "missions" (personas) that configure the map.
-import { W, esc, hashParams } from "./data.js";
+import { W, esc, hashParams, USE_VIEW_CODE } from "./data.js";
 import { S, shortName } from "./render.js";
 import { byId } from "./lenses.js";
 
@@ -11,6 +11,7 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 
 // ------------------------------------------------------------------ contextual help texts
 const HELP = {
+  "maille": ["▦ Agréger par", "Change l'échelle de la lentille : une valeur par case (86,6 km²), ou une seule valeur par intercommunalité, arrondissement, département ou région. Pour les chiffres de l'INSEE (population, chômage, revenus, diplômes…), c'est le chiffre officiel de chaque territoire ; pour les autres, la moyenne de ses cases pondérée par leur population, ou leur total. Survole un territoire pour voir sa valeur et son rang.", "T"],
   "fab-btn": ["🧭 Que veux-tu faire ?", "Le menu des missions toutes prêtes (où vivre, vacances, exposé, records…) et des outils pour découvrir la carte : guide, visite, surprise, duel.", ""],
   "btn-tour": ["▶ Visite express", "Six étapes pour découvrir les commandes de la carte, avec un projecteur.", ""],
   "btn-guide": ["🧭 Guide", "Le point de départ : ce qu'on trouve sur la carte, une visite guidée et des missions toutes prêtes.", "G"],
@@ -224,11 +225,13 @@ export function openWelcome() {
     <div class="ho-actions"><button class="btn btn-gold btn-big" id="ho-missions">🎯 Choisir une mission</button>
       <button class="btn btn-big" id="ho-tour">▶ Visite express <small>6 étapes</small></button>
       <button class="btn btn-big btn-ghost" id="ho-free">Explorer librement</button></div>
-    <p class="ho-small">Bloqué ? Le bouton <b>🛟</b> en haut active le mode aide : chaque bouton t'explique alors ce qu'il fait.</p>`);
+    <p class="ho-small">Bloqué ? Le bouton <b>🛟</b> en haut active le mode aide : chaque bouton t'explique alors ce qu'il fait.</p>
+    ${USE_VIEW_CODE ? `<p class="ho-small">On t'a envoyé un <b>code de vue</b> (frciv-…) ? <button class="btn" id="ho-code">📥 Ouvrir une vue</button></p>` : ""}`);
   o.querySelectorAll(".ho-tile").forEach((b) => b.addEventListener("click", () => { closeOverlay(); DISCOVER[+b.dataset.j][3](); }));
   $("ho-tour").onclick = () => { closeOverlay(); startTour(); };
   $("ho-missions").onclick = openMissions;
   $("ho-free").onclick = closeOverlay;
+  if ($("ho-code")) $("ho-code").onclick = () => { closeOverlay(); app.openShareCode?.(); };
   store.set("frciv-welcomed", "1");
 }
 

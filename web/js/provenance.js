@@ -2,6 +2,7 @@
 // The source is resolved from the context of the number: an explicit data-src, the label of its row,
 // the column of a table, the active lens, or a keyword table that maps labels to datasets.
 import { W, esc } from "./data.js";
+import { M, aggMethod } from "./maille.js";
 import { S } from "./render.js";
 import { byId, LENSES } from "./lenses.js";
 import { SOURCES } from "./modals.js";
@@ -176,5 +177,6 @@ export function initProvenance() {
 export function sourceLineFor(lensId) {
   const L = byId.get(lensId);
   const info = L ? fromLens(L) : { src: "INSEE — Recensement 2023 ; IGN — Corine Land Cover 2018" };
-  return `<div class="tt-prov">📚 ${esc(info.src)}</div>`;
+  const agg = L && !L.cat && M.level !== "hex" ? `<div class="tt-prov">∑ Agrégé : ${esc(aggMethod(L.id, M.level))}</div>` : "";
+  return `<div class="tt-prov">📚 ${esc(info.src)}</div>${agg}`;
 }

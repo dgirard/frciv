@@ -1,5 +1,5 @@
 // Election results: evolution charts for a geography, detail of one election, and election lenses.
-import { W, fmt, esc, fillDom } from "./data.js";
+import { W, fmt, esc, fillDom, getJSON } from "./data.js";
 
 export const TYPE_LABEL = { pres: "Présidentielles", legi: "Législatives", euro: "Européennes", muni: "Municipales", refe: "Référendums" };
 const NUANCE_LABEL = {
@@ -109,7 +109,7 @@ function detail(key, e, ref, refName) {
 let hexData = null, loading = null;
 export async function ensureHex() {
   if (hexData) return hexData;
-  if (!loading) loading = fetch("data/elections_hex.json").then((r) => r.json()).then((d) => (hexData = d));
+  if (!loading) loading = getJSON("elections_hex").then((d) => (hexData = d));
   return loading;
 }
 export const NATIONAL_ELECTIONS = () => W.el.elections.filter((e) => e.type !== "muni");

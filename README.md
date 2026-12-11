@@ -66,6 +66,7 @@ UX/UI est passée de 4,5 à 8/10 lors de la refonte).
 | Merveilles | musées les plus visités, patrimoine mondial UNESCO, parcs, grandes universités, centrales nucléaires, grandes gares, aéroports, ports |
 | Ressources | vignes, oliviers, blé, bétail, bois, sel, uranium, hydroélectricité, ski… |
 | Lentilles (80+) | population, économie, société, immobilier, sécurité, santé, finances locales, énergie, mobilité, climat 1950‑2025, risques, élections 1999‑2026 |
+| Découpage de chaque lentille | par case, ou une valeur par intercommunalité (1 236), arrondissement (332), département (101) ou région (18) : chiffres officiels de l'INSEE quand il les publie, sinon agrégation des cases |
 
 Et autour : fiches de villes, de communes, de départements et de cases ; un **Explorateur** (tableau + nuage de points sur
 101 départements, 287 communes ou les grandes aires, avec toutes les colonnes électorales) ; des **Conseillers** qui
@@ -200,7 +201,32 @@ Ou directement en ligne : [artefact claude.ai](https://claude.ai/artifact/PxMeFi
 | Double-clic · Maj + double-clic · clic droit | Zoomer · dézoomer · dézoomer |
 | Maj + glisser | Zoomer sur le rectangle dessiné |
 | Touches `+` `−` `F` `Z` `X` | Zoomer, dézoomer, toute la France, centrer sur la sélection, zoom rectangle |
-| `/` · `L` · `C` · `N` · `?` | Recherche · toutes les lentilles · aires ou communes · fleuves et routes · mode aide |
+| `/` · `L` · `T` · `C` · `N` · `?` | Recherche · toutes les lentilles · découpage suivant (Maj+T : précédent) · aires ou communes · fleuves et routes · mode aide |
+
+### Découpage : cases, intercommunalités, arrondissements, départements, régions
+
+Chaque lentille chiffrée se lit à cinq échelles : le menu **Découpage** de la légende (ou ▦ dans la barre des lentilles,
+touche `T`) donne une seule couleur à chaque intercommunalité, arrondissement, département ou région, trace leurs
+frontières et indique au survol la valeur du territoire, son rang, puis celle de la case sous le curseur. Les records 🥇/🧊
+de la légende emmènent au territoire concerné. D'où viennent les valeurs (`pipeline/mailles.py`, `web/js/maille.js`) :
+
+- **Indicateurs INSEE** (population, densité, croissance, âges, chômage, emplois et catégories sociales, diplômes,
+  logement, niveau de vie médian, pauvreté, médecins, naissances) : le chiffre **officiel** publié pour chaque région,
+  département, arrondissement et intercommunalité dans le dossier complet de l'INSEE, avec les mêmes définitions que
+  les cases. Le niveau de vie et la pauvreté y sont exacts, alors qu'une moyenne de cases ne l'est pas (la pauvreté
+  n'est publiée que pour les communes assez peuplées : la moyenne des cases la surestimait de 9 % par département).
+- **Autres taux** (prix, délinquance, finances locales, santé, mobilité…) : moyenne des cases du territoire pondérée
+  par leur population ; parts d'emplois pondérées par les emplois ; relief, occupation du sol et climat : moyenne simple
+  des cases (elles ont toutes la même surface).
+- **Comptages** (monuments, MW installés, lits touristiques, PIB…) : par défaut **pour 100 000 habitants** (PIB : par
+  habitant), pour comparer des territoires de tailles différentes ; le total brut reste disponible (`Mesure : Total`).
+- Une case est dessinée dans un seul territoire (celui qui couvre le plus de surface de ses communes, comme pour le
+  département), mais ses valeurs sont **réparties** entre les territoires de ses communes au prorata de leur population :
+  une case à cheval sur Paris et les Hauts-de-Seine compte pour les deux. Contrôle sur les 101 départements : la
+  population, le chômage, les cadres et la densité recalculés à partir des cases retombent sur les chiffres officiels.
+- Arrondissement de chaque commune : Code officiel géographique 2025 de l'INSEE ; intercommunalités : geo.api.gouv.fr.
+  Mayotte n'a pas d'arrondissement : son département en tient lieu. Les lentilles par catégories (régions, paysages,
+  famille en tête) restent par case.
 
 ### D'où vient ce chiffre ?
 
@@ -215,6 +241,8 @@ qui ne transmet qu'une ancre simple, le même état est encodé en `#s-…` ; le
 |---|---|---|
 | `v` | `v=780,520,6` | centre (km) et zoom |
 | `lens` | `lens=clim_warm`, `lens=el:2022_pres_t1:lead:hex` | lentille active |
+| `maille` | `maille=epci`, `maille=arr`, `maille=dep`, `maille=reg` | découpage de la lentille (absent : par case) |
+| `mesure` | `mesure=total` | comptages en total brut plutôt que pour 100 000 habitants |
 | `sel` | `sel=city:005`, `sel=dept:29`, `sel=commune:31555` | fiche ouverte |
 | `villes` | `villes=communes` | bannières des communes ≥ 30 000 hab. |
 | `calques` | `calques=merv,front` (ou `aucun`) | calques affichés : `res`, `rdt`, `merv`, `front`, `reseaux` |
@@ -237,12 +265,16 @@ uv venv .venv && uv pip install --python .venv/bin/python \
 .venv/bin/python pipeline/extra.py          # DVF, loyers, délinquance, IPS, élus, accidents, fibre, radon, QPV, festivals, prénoms
 .venv/bin/python pipeline/extra2.py         # catalogue : climat 1991-2020, santé, finances locales, énergie, mobilité, sport, bio, programmes
 .venv/bin/python pipeline/climate.py        # climat 1950-2025 (amplitudes, variations sur 1/5/10/20/50 ans, pluies), inondations
+.venv/bin/python pipeline/mailles.py        # arrondissements, EPCI, chiffres officiels par territoire -> mailles.json
 ```
 
-Deux sources se récupèrent à part (voir `pipeline/fetch.py` pour les URL) : les fichiers électoraux dans `raw/elections/`
-et les quatre tuiles Corine Land Cover du WMS de l'IGN dans `raw/clc/` :
+Trois sources se récupèrent à part (voir `pipeline/fetch.py` pour les URL) : les fichiers électoraux dans `raw/elections/`,
+les quatre tuiles Corine Land Cover du WMS de l'IGN dans `raw/clc/` et le Code officiel géographique dans `raw/cog/` :
 
 ```bash
+mkdir -p raw/cog && for f in v_commune_2025 v_arrondissement_2025; do \
+curl -s -o raw/cog/$f.csv https://www.insee.fr/fr/statistiques/fichier/8377162/$f.csv; done
+
 mkdir -p raw/clc && for i in 0 1; do for j in 0 1; do x=$((90000+i*600000)); y=$((6030000+j*600000)); \
 curl -s -o raw/clc/clc_${i}_${j}.png "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=LANDCOVER.CLC18_FR&STYLES=&CRS=EPSG:2154&BBOX=$x,$y,$((x+600000)),$((y+600000))&WIDTH=2400&HEIGHT=2400&FORMAT=image/png"; done; done
 
@@ -265,9 +297,11 @@ pipeline/            Python : téléchargement, extraction, réconciliation sur 
   geo.py             géographie partagée : pseudo Lambert-93 qui place les DROM en cartouches sur la même grille
   extra2.py          catalogue générique d'indicateurs (classe Catalog)
   climate.py         séries Météo-France 1950-2025, inondations
+  mailles.py         découpages : arrondissement et EPCI de chaque case, parts des cases partagées, chiffres INSEE par territoire
 web/                 client statique, JavaScript sans dépendance
   js/render.js       rendu canvas : hexagones, côtes, frontières, bannières, merveilles, épingles de records
   js/lenses.js       catalogue des lentilles, palettes, formats
+  js/maille.js       découpage des lentilles : intercommunalités, arrondissements, départements, régions
   js/ui.js           fiches, infobulles, recherche, légende
   js/provenance.js   « D'où vient ce chiffre ? » : source de chaque nombre au survol
   js/modals.js       Almanach, Explorateur, Conseillers, Duel
@@ -283,6 +317,7 @@ serve.py             petit serveur local sans cache
 - Les cinq DROM sont en cartouches à des échelles différentes (îles agrandies ×3 à ×4, Guyane réduite ×0,8 ; cases de 2,5 km à Mayotte à 12,5 km en Guyane, barre de 10 km dans chaque cartouche) : comparez des taux, pas des totaux par case. Les collectivités d'outre-mer (Saint-Pierre-et-Miquelon, Saint-Martin, Saint-Barthélemy, Polynésie, Nouvelle-Calédonie, Wallis-et-Futuna) ne sont pas cartographiées : la plupart des sources INSEE ne les couvrent pas.
 - Outre-mer : Corine ne couvre que la bande côtière de la Guyane (intérieur classé en forêt d'après le contour du département), Météo-France ne publie pas de série mensuelle pour Mayotte, Filosofi ne publie pas de revenus communaux en Martinique, en Guyane et à Mayotte.
 - Une commune est rattachée à une seule case (celle de son centroïde) ; le PIB par commune est une ventilation, pas une mesure.
+- Découpage : hors indicateurs INSEE, la valeur d'un territoire est une moyenne de cases ; une case partagée entre deux territoires y prend la même valeur des deux côtés. Les frontières suivent les cases, pas le tracé exact.
 - Corine est lu à travers le rendu WMS de l'IGN puis reclassé couleur par couleur : seuils prudents sur les ressources.
 - Le climat est interpolé entre stations ; l'ensoleillement ne repose que sur ~120 stations.
 - Lacunes des sources : Orne et Tarn‑et‑Garonne absents du fichier du référendum 2005, Saône‑et‑Loire des législatives 2002.
@@ -300,12 +335,12 @@ serve.py             petit serveur local sans cache
 
 | Jeu de données | Millésime | Utilisé pour | Licence |
 |---|---|---|---|
-| [INSEE — Base du dossier complet](https://www.insee.fr/fr/statistiques/5359146) | RP 2023, Filosofi 2023, BTS 2024, FLORES 2024, BPE 2025, état civil 2025 | Population, âges, emploi au lieu de travail, catégories sociales, diplômes, logement, niveau de vie, pauvreté, salaires, équipements, navettes domicile-travail, migrations résidentielles | Licence Ouverte Etalab 2.0 |
+| [INSEE — Base du dossier complet](https://www.insee.fr/fr/statistiques/5359146) | RP 2023, Filosofi 2023, BTS 2024, FLORES 2024, BPE 2025, état civil 2025 | Population, âges, emploi au lieu de travail, catégories sociales, diplômes, logement, niveau de vie, pauvreté, salaires, équipements, navettes domicile-travail, migrations résidentielles ; mêmes chiffres par région, département, arrondissement et intercommunalité (découpage) | Licence Ouverte Etalab 2.0 |
 | [INSEE — Base du comparateur de territoires](https://www.insee.fr/fr/statistiques/2521169) | 2023 | Contrôle des agrégats par commune | Licence Ouverte Etalab 2.0 |
 | [INSEE — Aires d'attraction des villes 2020](https://www.insee.fr/fr/information/4803954) | composition au 01/01/2026 | Les 699 cités et leurs communes | Licence Ouverte Etalab 2.0 |
 | [INSEE — Capacité d'hébergement touristique](https://www.insee.fr/fr/statistiques/2021703) | 2025 | Chambres d'hôtel, campings, lentille Tourisme | Licence Ouverte Etalab 2.0 |
 | [INSEE — Fichier des prénoms (départements)](https://www.insee.fr/fr/statistiques/7633685) | 1900-2022 | Prénoms les plus donnés par département et décennie | Licence Ouverte Etalab 2.0 |
-| [INSEE — Code officiel géographique, mouvements des communes](https://www.insee.fr/fr/information/8377162) | 2025 | Communes fusionnées ramenées aux codes actuels | Licence Ouverte Etalab 2.0 |
+| [INSEE — Code officiel géographique](https://www.insee.fr/fr/information/8377162) | 2025 | Communes fusionnées ramenées aux codes actuels ; arrondissement de chaque commune et liste des arrondissements (découpage) | Licence Ouverte Etalab 2.0 |
 | [geo.api.gouv.fr — Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) | 2026 | Communes, centroïdes, surfaces, EPCI, communes déléguées | Licence Ouverte Etalab 2.0 |
 
 ### Économie

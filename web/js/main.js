@@ -1,6 +1,7 @@
-import { W, loadWorld, worldToHex, hk, hashParams, encodeHash, shareUrl } from "./data.js";
+import { W, loadWorld, worldToHex, hk, hashParams, encodeHash, shareUrl, esc, USE_VIEW_CODE, VIEW_CODE_HOME, viewCode, parseViewCode } from "./data.js";
 import { S, initRender, resize, draw, toWorld, toScreen, miniToWorld } from "./render.js";
 import { byId, QUICK, registerCatalog, registerCategories } from "./lenses.js";
+import { M, MAILLES } from "./maille.js";
 import { ensureHex, electionLens } from "./elections.js";
 import * as UI from "./ui.js";
 import { initModals, openPedia, openExplorer, openAdvisors, openHelp, closeModal, openDuel } from "./modals.js";
@@ -142,6 +143,14 @@ async function setLens(id) {
   redraw(); scheduleHash();
 }
 
+// aggregation level of numeric lenses: hex, EPCI, arrondissement, département, région (maille.js)
+function setMaille(id) {
+  M.level = MAILLES.some((m) => m.id === id) ? id : "hex";
+  UI.updateLensUI(); UI.hideTooltip();
+  redraw(); scheduleHash();
+}
+function setMesure(p) { M.per = p === "tot" ? "tot" : "hab"; UI.updateLensUI(); redraw(); scheduleHash(); }
+
 // ---------------------------------------------------------------- hash state
 let hashT = 0;
 function scheduleHash() {
@@ -150,6 +159,8 @@ function scheduleHash() {
     const p = new URLSearchParams();
     p.set("v", `${S.cam.x.toFixed(1)},${S.cam.y.toFixed(1)},${S.cam.s.toFixed(2)}`);
     if (S.lens) p.set("lens", S.lens);
+    if (M.level !== "hex") p.set("maille", M.level);
+    if (M.per === "tot") p.set("mesure", "total");
     if (S.sel) p.set("sel", `${S.sel.type}:${S.sel.id}`);
     if (S.cityMode === "com") p.set("villes", "communes");
     const on = Object.entries(LAYERS).filter(([, k]) => k && S[k]).map(([n]) => n);
@@ -173,6 +184,8 @@ function readHash() {
   const v = p.get("v");
   if (v) { const [x, y, s] = v.split(",").map(Number); if ([x, y, s].every(isFinite)) Object.assign(S.cam, { x, y, s }); }
   if (p.get("villes") === "communes") { S.cityMode = "com"; $("btn-citymode").textContent = "🏘 Communes ≥ 30 000"; $("btn-citymode").classList.add("active"); }
+  M.level = MAILLES.some((m) => m.id === p.get("maille")) ? p.get("maille") : "hex";
+  M.per = p.get("mesure") === "total" ? "tot" : "hab";
   if (p.get("lens")) setLens(p.get("lens"));
   const sel = p.get("sel");
   if (sel) {
@@ -194,6 +207,40 @@ function readHash() {
   redraw();
 }
 
+// ---- share by view code (hubs that do not pass "#…" to the page) -------------------------
+function openViewFromCode(text) {
+  const q = parseViewCode(text);
+  if (!q) return false;
+  const h = encodeHash(q);
+  if (location.hash === h) readHash(); else location.hash = h; // hashchange → readHash
+  return true;
+}
+function openShareCode() {
+  const code = viewCode();
+  const msg = `${VIEW_CODE_HOME ? VIEW_CODE_HOME + "\n" : ""}Code de vue : ${code}`;
+  const card = document.createElement("div");
+  card.className = "share-pop";
+  card.innerHTML = `<button class="btn btn-icon share-x" aria-label="Fermer">✕</button>
+    <h3>🔗 Partager cette vue</h3>
+    <p>Ici, un lien seul ne rouvre pas la vue. Envoie le lien de la carte <b>et</b> ce code : la personne clique sur 🔗 Partager, puis colle le code dans « Ouvrir une vue ».</p>
+    <textarea readonly rows="4">${esc(msg)}</textarea>
+    <div class="share-row"><button class="btn btn-gold" data-a="copy">Copier le lien et le code</button></div>
+    <h3>📥 Ouvrir une vue reçue</h3>
+    <div class="share-row"><input type="text" placeholder="Colle le code de vue (frciv-…)" aria-label="Code de vue"><button class="btn" data-a="open">Ouvrir</button></div>
+    <p class="share-err" hidden>Ce code n'est pas reconnu : vérifie qu'il est complet.</p>`;
+  document.body.appendChild(card);
+  const ta = card.querySelector("textarea"), inp = card.querySelector("input");
+  const close = () => card.remove();
+  card.querySelector(".share-x").onclick = close;
+  card.querySelector('[data-a="copy"]').onclick = async (e) => {
+    try { await navigator.clipboard.writeText(msg); e.target.textContent = "Copié ✓"; }
+    catch { ta.focus(); ta.select(); e.target.textContent = "Sélectionné : Cmd+C pour copier"; }
+  };
+  const go = () => { if (openViewFromCode(inp.value)) { close(); toast("📥 Vue ouverte"); } else card.querySelector(".share-err").hidden = false; };
+  card.querySelector('[data-a="open"]').onclick = go;
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); if (e.key === "Escape") close(); });
+  setTimeout(() => (code ? ta.select() : inp.focus()), 50);
+}
 function toast(msg) {
   let t = document.getElementById("toast");
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
@@ -349,6 +396,7 @@ function initInput() {
     else if (kl === "b") $("btn-borders").click();
     else if (kl === "n") $("btn-net").click();
     else if (kl === "c") $("btn-citymode").click();
+    else if (kl === "t" && S.lens && !byId.get(S.lens)?.cat) setMaille(MAILLES[(MAILLES.findIndex((m) => m.id === M.level) + (e.shiftKey ? MAILLES.length - 1 : 1)) % MAILLES.length].id);
     else if (kl === "e") openExplorer("dept");
     else if (kl === "a") openAdvisors();
     else if (kl === "p") openPedia();
@@ -382,8 +430,8 @@ async function main() {
   initRender($("map"), $("minimap"));
   resize(); fit();
   const app = {
-    redraw, select, setLens, flyTo, fit: () => { fit(); redraw(); scheduleHash(); }, setUrlState,
-    openExplorer, openDuel,
+    redraw, select, setLens, setMaille, setMesure, flyTo, fit: () => { fit(); redraw(); scheduleHash(); }, setUrlState,
+    openExplorer, openDuel, openShareCode,
     highlightDept: (code) => { if (code) select({ type: "dept", id: code }, true); },
     highlightCity: (id) => { if (id) select({ type: "city", id }, true); },
     highlightCommune: (code) => { if (code) { S.cityMode = "com"; document.getElementById("btn-citymode").textContent = "🏘 Communes ≥ 30 000"; select({ type: "commune", id: code }, true); } },
@@ -403,6 +451,7 @@ async function main() {
   $("btn-share").onclick = async () => {
     scheduleHash();
     await new Promise((r) => setTimeout(r, 300));
+    if (USE_VIEW_CODE) return openShareCode();
     const url = shareUrl();
     try { await navigator.clipboard.writeText(url); toast("🔗 Lien copié : il rouvre exactement cette vue"); }
     catch { toast("Copiez l'adresse de la page : elle rouvre exactement cette vue"); }

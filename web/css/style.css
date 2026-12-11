@@ -400,7 +400,7 @@ body.panel-open .mission-bar { left: calc((100vw - 424px) / 2); width: min(820px
 .tooltip .tt-title b { font-family: var(--serif); font-size: 15px; }
 
 /* ---- UX review 3 (Gemini 4 Carbon): calmer, more editorial ------------------ */
-.tooltip { width: 250px; padding: 10px 12px; background: rgba(11, 19, 32, .96); border: 1px solid #d4af37; border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.tooltip { width: 250px; padding: 10px 12px; background: rgba(11, 19, 32, .99); border: 1px solid #d4af37; border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
 .tooltip .tt-head b { display: block; font-size: 14px; color: #fff; font-family: var(--font); }
 .tooltip .tt-head span { font-size: 12px; color: #94a3b8; }
 .tooltip .tt-badge { display: inline-block; margin: 6px 0 8px; padding: 2px 8px; border-radius: 10px; font-size: 11px; color: #86efac; background: rgba(134, 239, 172, .1); border: 1px solid rgba(134, 239, 172, .3); }
@@ -500,3 +500,47 @@ body.panel-open .z-scale { right: 478px; }
 .prov-act { display: flex; gap: 6px; margin-top: 10px; }
 .prov-act .btn { height: 28px; font-size: 12px; padding: 0 9px; }
 .tooltip .tt-prov { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 11px; color: #d4af37; }
+
+/* ---- share by view code (SFEIR hub) ---------------------------------------- */
+.share-pop { position: fixed; z-index: 72; top: 64px; right: 16px; width: min(420px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 10px; background: rgba(11, 19, 32, .98); border: 1px solid #d4af37; box-shadow: 0 12px 34px rgba(0, 0, 0, .6); color: #e2e8f0; font-size: 13.5px; line-height: 1.45; }
+.share-pop h3 { margin: 4px 0 6px; font-size: 15px; color: #f0d896; }
+.share-pop h3 + p { margin: 0 0 8px; color: #b6c2d2; }
+.share-pop textarea, .share-pop input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .18); background: #050b14; color: #f8fafc; font: 12.5px/1.4 ui-monospace, Menlo, monospace; resize: none; }
+.share-row { display: flex; gap: 8px; margin: 8px 0 12px; }
+.share-row input { flex: 1; }
+.share-x { position: absolute; top: 8px; right: 8px; }
+.share-err { color: #fca5a5; margin: -6px 0 4px; }
+
+/* aggregation level ("Agréger par") in the legend, and the unit block of the tooltip */
+.legend .maille { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
+.legend .maille .mt { color: var(--ink-2); font-size: 11.5px; white-space: nowrap; }
+.legend .seg { display: flex; flex: 1; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.legend .seg button { flex: 1; min-width: 0; padding: 5px 2px; border: 0; border-left: 1px solid var(--line); background: #0c141d; color: var(--ink-2); font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+.legend .seg button:first-child { border-left: 0; }
+.legend .seg button:hover { color: var(--gold-2); background: rgba(240, 216, 150, .08); }
+.legend .seg button.on { background: rgba(214, 180, 106, .22); color: var(--gold-2); font-weight: 600; }
+.legend .seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.legend .maille-x { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
+.legend .unit-x { border: 1px solid var(--line); background: rgba(255, 255, 255, .04); color: var(--ink); border-radius: 12px; padding: 2px 8px; font-size: 11.5px; cursor: pointer; }
+.legend .unit-x:hover { border-color: var(--gold); }
+.legend .unit-x b { color: var(--gold-2); font-weight: 600; margin-left: 2px; }
+.legend .ramp-wrap { position: relative; }
+.legend .ramp-wrap.has-mark { padding-top: 22px; }
+.legend .nat-lab { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: #f8fafc; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.legend .nat-mark { position: absolute; top: 15px; width: 0; height: 0; margin-left: -5px; border: 5px solid transparent; border-top: 6px solid #f8fafc; border-bottom: 0; }
+.legend .maille.mesure { margin-top: -2px; }
+.legend .maille-na { color: var(--muted); font-size: 11px; margin-top: 6px; }
+.tooltip .tt-big { display: flex; flex-direction: column; margin: 8px 0 6px; padding: 7px 9px; border-radius: 8px; background: rgba(214, 180, 106, .12); border: 1px solid rgba(214, 180, 106, .35); }
+.tooltip .tt-big span { color: var(--ink-2); font-size: 11.5px; }
+.tooltip .tt-big span i { font-style: normal; color: var(--muted); }
+.tooltip .tt-big b { color: var(--gold-2); font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tooltip .tt-big small { color: var(--ink-2); font-size: 11px; }
+.tooltip .tt-foot { color: #94a3b8; font-size: 11px; border-top: 1px solid rgba(255, 255, 255, .1); padding-top: 5px; }
+.tooltip .tt-foot b { color: var(--ink); font-weight: 600; }
+.tooltip .tt-unitline { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, .1); font-size: 11.5px; }
+.tooltip .tt-unitline span { color: var(--muted); }
+.maille-pill { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 4px 0 10px; border: 1px solid var(--line); border-radius: 17px; color: var(--gold-2); font-size: 13px; white-space: nowrap; }
+.maille-pill[hidden] { display: none; }
+.maille-pill select { background: transparent; color: var(--ink); border: 0; font: inherit; font-size: 12.5px; padding: 0 2px; cursor: pointer; outline: none; }
+.maille-pill select option { background: #0c141d; }
+.maille-pill:focus-within { border-color: var(--gold); }

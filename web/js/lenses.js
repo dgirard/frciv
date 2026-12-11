@@ -1,5 +1,6 @@
 // Lens catalogue: each lens recolours the hexes by one real indicator.
 import { W, fmt } from "./data.js";
+import { M, units, aggregate, perHab, perHabFormat } from "./maille.js";
 
 const SEQ = ["#1b1036", "#4a1c6e", "#86246d", "#c13d55", "#ec6a2c", "#f9b02a", "#f7ef8a"]; // inferno-like, perceptual
 const DIV = ["#2b5fa8", "#6fa2d6", "#c4dcef", "#f2eee2", "#f3c39a", "#e0794b", "#b8322a"];
@@ -143,43 +144,84 @@ function quantile(sorted, p) {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
 }
 
-// Prepare a lens: returns {colors: string[], domain, ramp, ticks}
-export function prepareLens(id) {
-  const L = byId.get(id);
-  if (!L || L.cat) return L;
-  if (L._prep) return L;
-  const vals = W.lens[id];
+// Colour scale of a lens over a set of values: sets t, ramp, lo, hi, ticks, gradient on `L`.
+function setScale(L, vals, clip) {
   const ok = vals.filter((v) => v != null && isFinite(v) && (!L.log || v > 0)).sort((a, b) => a - b);
   let lo, hi;
   if (L.div != null) {
-    const span = L.clip ?? Math.max(Math.abs(quantile(ok, 0.03) - L.div), Math.abs(quantile(ok, 0.97) - L.div));
+    const span = clip ?? Math.max(Math.abs(quantile(ok, 0.03) - L.div), Math.abs(quantile(ok, 0.97) - L.div));
     lo = L.div - span; hi = L.div + span;
   } else if (L.log) {
     lo = Math.log10(quantile(ok, 0.02)); hi = Math.log10(quantile(ok, 0.995));
   } else {
-    lo = quantile(ok, 0.02); hi = L.clip ?? quantile(ok, 0.98);
+    lo = quantile(ok, 0.02); hi = clip ?? quantile(ok, 0.98);
   }
+  if (!(hi > lo)) hi = lo + 1;
   const ramp = rampFn(L.pal);
   const t = (v) => {
     if (v == null || !isFinite(v)) return null;
     if (L.log) { if (v <= 0) return 0; return (Math.log10(v) - lo) / (hi - lo); }
     return (v - lo) / (hi - lo);
   };
-  L._prep = true;
-  L.t = t;
-  L.ramp = ramp;
-  L.colors = vals.map((v) => { const x = t(v); return x == null ? null : ramp(x); });
-  L.lo = lo; L.hi = hi;
-  L.ticks = [0, 0.25, 0.5, 0.75, 1].map((p) => {
-    const raw = lo + (hi - lo) * p;
-    return L.log ? 10 ** raw : raw;
-  });
+  Object.assign(L, { t, ramp, lo, hi });
+  L.ticks = [0, 0.25, 0.5, 0.75, 1].map((p) => { const raw = lo + (hi - lo) * p; return L.log ? 10 ** raw : raw; });
   L.gradient = `linear-gradient(90deg, ${L.pal.join(",")})`;
+}
+function argMinMax(vals) {
   let iMax = -1, iMin = -1;
   vals.forEach((v, i) => { if (v == null || !isFinite(v)) return; if (iMax < 0 || v > vals[iMax]) iMax = i; if (iMin < 0 || v < vals[iMin]) iMin = i; });
-  L.iMax = iMax; L.iMin = iMin;
-  return L;
+  return [iMin, iMax];
 }
+
+// Prepare a lens: returns {colors: string[], domain, ramp, ticks}. At a level other than the hex
+// (M.level), returns a view of the lens whose values are those of each unit (maille.js).
+export function prepareLens(id) {
+  const L = byId.get(id);
+  if (!L || L.cat) return L;
+  if (!L._prep) {
+    const vals = W.lens[id];
+    setScale(L, vals, L.clip);
+    L._prep = true;
+    L.colors = vals.map((v) => { const x = L.t(v); return x == null ? null : L.ramp(x); });
+    [L.iMin, L.iMax] = argMinMax(vals);
+  }
+  if (M.level === "hex" || !units(M.level)) return L;
+  return aggView(L, M.level);
+}
+
+function aggView(L, level) {
+  L._agg ||= {};
+  const ph = perHab(L.id, level), ck = level + (ph ? ":hab" : "");
+  if (L._agg[ck]) return L._agg[ck];
+  const U = units(level), A = aggregate(L.id, level, W.lens[L.id]);
+  const V = Object.create(L);
+  V.level = level; V.base = L; V.units = U; V.gval = A.values; V.kind = A.kind; V.official = A.official;
+  // totals summed over large units no longer fit the hex scale's clip; rates keep it
+  if (A.kind === "sum") { V.clip = undefined; V.natRef = null; }
+  V.totals = A.totals;
+  if (ph) {
+    const F = perHabFormat(L.id); V.f = F.f; V.ftick = F.tick; V.unitNote = F.unit; V.perHab = true;
+    // France reference: national total / national population
+    let tot = 0; for (const v of W.lens[L.id]) if (v != null && isFinite(v)) tot += v;
+    const P = W.nat?.pop; V.natRef = P > 0 ? tot / P * (L.id === "gdp" ? 1e6 : 1e5) : null;
+  }
+  setScale(V, A.values, V.clip);
+  const gcol = A.values.map((v) => { const x = V.t(v); return x == null ? null : V.ramp(x); });
+  V.colors = Array.from(U.gi, (u) => (u < 0 ? null : gcol[u]));
+  V.vals = Array.from(U.gi, (u) => (u < 0 ? null : A.values[u]));
+  const order = A.values.map((v, u) => [v, u]).filter(([v]) => v != null && isFinite(v)).sort((a, b) => b[0] - a[0]);
+  V.rank = new Int32Array(A.values.length).fill(0);
+  order.forEach(([, u], r) => (V.rank[u] = r + 1));
+  V.nRanked = order.length;
+  const [gMin, gMax] = argMinMax(A.values);
+  V.gMin = gMin; V.gMax = gMax;
+  V.iMax = gMax >= 0 ? U.list[gMax].rep : -1; V.iMin = gMin >= 0 ? U.list[gMin].rep : -1;
+  L._agg[ck] = V;
+  return V;
+}
+
+// value shown for hex i under lens L (the unit's value when L is an aggregated view)
+export function hexValue(L, i) { return L.vals ? L.vals[i] : W.lens[L.id]?.[i]; }
 
 export function lensValue(id, i) {
   const v = W.lens[id]?.[i];

@@ -24,7 +24,7 @@ export const SOURCES = [
   ["INSEE — Aires d'attraction des villes 2020", "Les 699 cités et leurs communes (composition au 01/01/2026).", "https://www.insee.fr/fr/information/4803954"],
   ["INSEE — Capacité d'hébergement touristique", "Chambres d'hôtel, campings, lentille Tourisme (2025).", "https://www.insee.fr/fr/statistiques/2021703"],
   ["INSEE — Fichier des prénoms (départements)", "Prénoms les plus donnés par département et décennie (1900-2022).", "https://www.insee.fr/fr/statistiques/7633685"],
-  ["INSEE — Code officiel géographique, mouvements des communes", "Communes fusionnées ramenées aux codes actuels (2025).", "https://www.insee.fr/fr/information/8377162"],
+  ["INSEE — Code officiel géographique", "Communes fusionnées ramenées aux codes actuels ; arrondissement de chaque commune pour le découpage des lentilles (2025).", "https://www.insee.fr/fr/information/8377162"],
   ["geo.api.gouv.fr — Découpage administratif", "Communes, centroïdes, surfaces, EPCI, communes déléguées (2026).", "https://geo.api.gouv.fr/decoupage-administratif"],
   ["URSSAF — Effectifs salariés commune × APE", "Quartiers spécialisés et spécialités emblématiques (2024).", "https://open.urssaf.fr/explore/dataset/etablissements-et-effectifs-salaries-au-niveau-commune-x-ape-last/"],
   ["Eurostat — PIB par région NUTS 3 (nama_10r_3gdp)", "Rendement Or (PIB par département, ventilé par emplois) (2024).", "https://ec.europa.eu/eurostat/databrowser/view/nama_10r_3gdp/default/table"],
@@ -129,6 +129,13 @@ function pediaPages() {
       <p class="rank">Lacunes de la source : l'Orne et le Tarn‑et‑Garonne manquent dans le fichier du référendum de 2005, la Saône‑et‑Loire dans les législatives de 2002 ; ces cases apparaissent « n.d. ». Pour les municipales, beaucoup de petites communes n'ont pas de nuance.</p>`,
     "Indicateurs": `<h3>Catalogue d'indicateurs complémentaires</h3><p>Chaque indicateur est calculé à partir de numérateurs et dénominateurs communaux, puis agrégé par hexagone, département et France. Il devient une lentille, une ligne des fiches et une colonne de l'explorateur.</p>
       <table><tr><th>Indicateur</th><th>Définition</th><th>Source</th></tr>${W.cat.indicators.map((m) => `<tr><td>${m.ic} ${esc(m.name)}<br><span class="rank">${esc(m.g)}</span></td><td>${esc(m.desc)}</td><td>${esc(m.src)}</td></tr>`).join("")}</table>`,
+    "Découpage": `<h3>Une lentille, cinq échelles</h3><p>Le menu <b>Découpage</b> de la légende (ou ▦ dans la barre des lentilles, touche T) donne une seule valeur à chaque intercommunalité (1 236), arrondissement (332), département (101) ou région (18).</p>
+      <table><tr><th>Indicateur</th><th>Valeur d'un territoire</th></tr>
+      <tr><td>INSEE : population, densité, croissance, âges, chômage, emplois, catégories sociales, diplômes, logement, niveau de vie, pauvreté, médecins, naissances</td><td>Chiffre officiel publié par l'INSEE pour ce territoire (dossier complet), mêmes définitions que les cases</td></tr>
+      <tr><td>Autres taux (prix, délinquance, finances locales, santé, mobilité…)</td><td>Moyenne des cases pondérée par leur population (parts d'emplois : par leurs emplois)</td></tr>
+      <tr><td>Relief, occupation du sol, climat</td><td>Moyenne simple des cases, qui ont toutes la même surface</td></tr>
+      <tr><td>Comptages (monuments, MW, lits, PIB…)</td><td>Pour 100 000 habitants par défaut (PIB : par habitant) ; total brut au choix</td></tr></table>
+      <p>Une case est dessinée dans le territoire qui couvre le plus de surface de ses communes, mais ses valeurs sont réparties entre les territoires de ses communes au prorata de leur population. Arrondissement de chaque commune : Code officiel géographique 2025 (INSEE) ; intercommunalités : geo.api.gouv.fr. Mayotte n'a pas d'arrondissement : son département en tient lieu.</p>`,
     "Limites": `<h3>Ce qu'il faut savoir</h3><ul>
       <li>Les cinq DROM sont en cartouches à des échelles différentes : comparez des taux (par habitant, en %), pas des totaux par case. Les collectivités d'outre-mer (Saint-Pierre-et-Miquelon, Saint-Martin, Saint-Barthélemy, Polynésie, Nouvelle-Calédonie, Wallis-et-Futuna) ne sont pas cartographiées : la plupart des sources INSEE ne les couvrent pas.</li>
       <li>Corine Land Cover ne couvre que la bande côtière de la Guyane : l'intérieur est classé en forêt tropicale d'après le contour du département. Météo-France ne publie pas de série mensuelle pour Mayotte : son climat reste « n.d. ».</li>

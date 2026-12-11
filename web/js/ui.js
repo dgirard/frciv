@@ -1,7 +1,8 @@
 // Panels, tooltip, lens dock & legend, search, national report.
-import { W, fmt, pct, esc, REGION_COLORS } from "./data.js";
+import { W, fmt, pct, esc, REGION_COLORS, hk } from "./data.js";
 import { S, TERRAIN, FEATURE, RES, WONDER, YIELD, shortName, sigEmoji } from "./render.js";
 import { LENSES, QUICK, byId, prepareLens, formatLens, catFormat } from "./lenses.js";
+import { MAILLES, M, maille, aggMethod, aggKind } from "./maille.js";
 import { kidText } from "./help.js";
 import { electionSection, bindElectionSection, NATIONAL_ELECTIONS, measuresFor } from "./elections.js";
 
@@ -259,7 +260,7 @@ export function communeTooltip(code) {
   const c = W.communeByCode.get(code);
   const e = W.el.res["C:" + code]?.["2022_pres_t1"];
   const top = e ? e.t.slice(0, 3).map((x) => `${esc(x[0])} ${fmt.d1(x[2])} %`).join(" · ") : "";
-  return `<b>${esc(c.name)}</b> <span class="tt-sub">${esc(deptName(c.dep))}</span><div class="tt-sub">${fmt.int(c.pop)} hab. · ${fmt.eur(c.med_income)} niveau de vie médian</div>${top ? `<div class="tt-sub">Présidentielle 2022 T1 : ${top}</div>` : ""}`;
+  return `<b>${esc(c.name)}</b> <span class="tt-sub">${esc(deptName(c.dep))}</span><div class="tt-sub">${fmt.int(c.pop)} hab. · ${fmt.eur(c.med_income)} niveau de vie médian</div>${top ? `<div class="tt-sub">Présidentielle 2022 T1 : ${top}</div>` : ""}${unitLine(c.q, c.r)}`;
 }
 
 // ---------------------------------------------------------------- hex panel
@@ -380,10 +381,20 @@ export function hexTooltip(i) {
   const owner = W.c.aav[i] ? W.cityById.get(W.c.aav[i]) : null;
   const tz = W.terrByCode.get(W.c.terr?.[i]);
   const cover = W.c.cover?.[i] || TERRAIN[t]?.name, relief = W.c.relief?.[i];
-  const epci = W.c.epci?.[i] >= 0 ? W.epci[W.c.epci[i]] : null;
+  const pop = W.lens.pop[i];
+  // aggregated lens: the territory comes first, the hex under the cursor in a footer
+  const V = S.lens ? prepareLens(S.lens) : null;
+  if (V?.level) {
+    const u = V.units.gi[i], U = V.units.list[u];
+    if (U) {
+      const rk = V.rank[u], m = maille(V.level);
+      return `<div class="tt-head"><b>${esc(U.name)}</b><span>${esc(U.sub)}</span></div>
+        <div class="tt-big"><span>${esc(V.name)}${V.unitNote ? ` <i>${esc(V.unitNote)}</i>` : ""}</span><b>${esc(V.perHab ? V.ftick(V.gval[u]) : formatLens(V, V.gval[u]))}</b>${rk ? `<small>${rk}<sup>${rk === 1 ? "er" : "e"}</sup> sur ${V.nRanked} ${esc(m.name.toLowerCase())}${V.perHab && V.totals ? ` · ${esc(V.base.f(V.totals[u]))} au total (${esc(fmt.big(U.pop))} hab.)` : ""}</small>` : ""}</div>
+        <div class="tt-foot">Sous le curseur : case de ${esc(W.c.name[i] || "—")}${pop > 0 ? ` (${fmt.int(pop)} hab.)` : ""} · <b>${esc(formatLens(V.base, W.lens[V.id][i]))}</b>${V.kind === "sum" ? " au total" : ""}</div>`;
+    }
+  }
   let h = `<div class="tt-head"><b>${esc(W.c.name[i] || "Hexagone")}</b><span>${esc(deptName(W.c.dep[i]))}${tz ? " · " + esc(tz.name) : ""}</span></div>
     <div class="tt-badge">${esc(cover)}${relief && relief !== "Plaine" ? ` · ${esc(relief)}` : ""} · ${fmt.int(W.lens.elev[i])} m</div>`;
-  const pop = W.lens.pop[i];
   let right = "";
   if (S.lens) {
     const L = byId.get(S.lens);
@@ -395,12 +406,23 @@ export function hexTooltip(i) {
   return h;
 }
 
+// one line "territory: value" for the tooltips of cities and communes, when the lens is aggregated
+export function unitLine(q, r) {
+  const V = S.lens ? prepareLens(S.lens) : null;
+  if (!V?.level) return "";
+  const i = W.idx.get(hk(q, r));
+  const u = i != null ? V.units.gi[i] : -1;
+  if (u < 0) return "";
+  const pre = { epci: "Interco.", arr: "Arrond. de", dep: "Départ.", reg: "Région" }[V.level] || "";
+  return `<div class="tt-unitline">▦ ${pre} ${esc(V.units.list[u].name)} : <b>${esc(formatLens(V, V.gval[u]))}</b> <span>· ${esc(V.name)}</span></div>`;
+}
+
 export function cityTooltip(id) {
   const c = W.cityById.get(id);
   const y = cityYields(c);
   return `<b>${esc(shortName(c.name))}</b> <span class="tt-sub">taille ${c.size}</span><div class="tt-sub">${fmt.int(c.pop)} hab. · ${fmt.eur(c.med_income)} niveau de vie médian</div>
   <div>🌾 ${fmt.big(y.food)} ⚙️ ${fmt.big(y.prod)} 🪙 ${fmt.meur(y.gold)} 🔬 ${fmt.big(y.sci)} 🎭 ${fmt.int(y.cult)} ⛪ ${fmt.int(y.faith)}</div>
-  ${(c.signatures || []).length ? `<div class="tt-sub">${c.signatures.map((s) => sigEmoji(s.title) + " " + esc(s.title)).join(" · ")}</div>` : ""}`;
+  ${(c.signatures || []).length ? `<div class="tt-sub">${c.signatures.map((s) => sigEmoji(s.title) + " " + esc(s.title)).join(" · ")}</div>` : ""}${unitLine(c.q, c.r)}`;
 }
 
 export function wonderTooltip(id) {
@@ -437,6 +459,12 @@ export function buildLensDock() {
 
 export function updateLensUI() {
   document.querySelectorAll("#lens-quick button, #lens-picker button").forEach((b) => b.classList.toggle("active", (b.dataset.l || null) === S.lens));
+  const pill = $("maille-pill"), sel = $("maille-sel");
+  if (pill) {
+    if (!sel.options.length) { sel.innerHTML = MAILLES.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join(""); sel.onchange = () => app.setMaille(sel.value); }
+    pill.hidden = !S.lens || !!byId.get(S.lens)?.cat;
+    sel.value = M.level;
+  }
   const lg = $("legend");
   if (!S.lens) { lg.hidden = true; return; }
   const L = prepareLens(S.lens);
@@ -447,12 +475,46 @@ export function updateLensUI() {
     if (L.id === "regions") body = `<div class="cats">${W.regions.filter((r) => REGION_COLORS[r.code]).map((r) => `<span class="legend-row"><span style="--c:${REGION_COLORS[r.code]}">${esc(r.name)}</span></span>`).join("")}</div>`;
     else body = `<div class="ld">Couleur = aire d'attraction dominante. Gris : communes hors attraction des villes.</div>`;
   } else {
-    const natRef = L.natRef ?? natLensRef(L.id);
-    body = `<div class="ramp" style="background:${L.gradient}"></div><div class="ticks">${L.ticks.filter((_, k) => k % 2 === 0).map((v) => `<span>${L.f(v)}</span>`).join("")}</div>${natRef != null ? `<div class="src">Référence France (métropole et outre-mer) : <b>${L.f(natRef)}</b></div>` : ""}`;
+    const natRef = L.level && L.kind === "sum" && !L.perHab ? null : L.natRef ?? natLensRef(L.id);
+    const tf = L.ftick || L.f, tn0 = natRef != null && L.t ? L.t(natRef) : null, hasMark = tn0 != null && tn0 >= 0 && tn0 <= 1;
+    // with the France marker above the ramp, only the two ends are labelled below (no competing middle tick)
+    const tk = hasMark ? [L.ticks[0], L.ticks[4]] : L.ticks.filter((_, k) => k % 2 === 0);
+    // the scale is clipped (percentiles): say so on its ends when the extremes go beyond
+    const vals = L.gval || W.lens[L.id] || [];
+    let vmin = Infinity, vmax = -Infinity; for (const v of vals) if (v != null && isFinite(v)) { if (v < vmin) vmin = v; if (v > vmax) vmax = v; }
+    const lab = (v, k) => (k === 0 && vmin < v - 1e-9 ? "≤ " : k === tk.length - 1 && vmax > v + 1e-9 ? "≥ " : "") + tf(v);
+    const pos = hasMark ? Math.min(88, Math.max(12, tn0 * 100)) : 0;
+    const mark = hasMark ? `<div class="nat-lab" style="left:${pos.toFixed(1)}%" title="Référence France (métropole et outre-mer)">France : ${esc(tf(natRef))}</div><i class="nat-mark" style="left:${(tn0 * 100).toFixed(1)}%"></i>` : "";
+    body = mailleBar(L) + `<div class="ramp-wrap${hasMark ? " has-mark" : ""}">${mark}<div class="ramp" style="background:${L.gradient}"></div></div><div class="ticks">${tk.map((v, k) => `<span>${esc(lab(v, k))}</span>`).join("")}</div>${L.unitNote ? `<div class="src">Valeurs ${esc(L.unitNote)}</div>` : ""}${natRef != null && !hasMark ? `<div class="src">Référence France (métropole et outre-mer) : <b>${L.f(natRef)}</b></div>` : ""}` + mailleInfo(L);
   }
+  if (L.cat) body += `<div class="maille-na">▦ Découpage : sans objet pour une carte par catégories</div>`;
   lg.innerHTML = `<div class="lt"><span>${L.ic} ${L.name}</span><button class="icon-btn" id="lg-close" aria-label="Fermer la lentille">✕</button></div><div class="kid">💡 <b>En clair :</b> ${esc(kidText(L))}</div>${body}<details class="ld-more"><summary>Définition exacte et source</summary><div class="ld">${L.desc}</div><div class="src">Source : ${L.src}</div></details>`;
   lg.hidden = false;
   $("lg-close").onclick = () => app.setLens(null);
+  lg.querySelectorAll(".maille button").forEach((b) => (b.onclick = () => app.setMaille(b.dataset.m)));
+  lg.querySelectorAll(".mesure button").forEach((b) => (b.onclick = () => app.setMesure(b.dataset.p)));
+  lg.querySelectorAll("[data-unit]").forEach((b) => (b.onclick = () => app.select({ type: "hex", id: +b.dataset.unit }, true)));
+}
+
+// level selector ("Découpage") shown in the legend of every numeric lens
+function mailleBar(L) {
+  const cur = L.level || "hex";
+  let h = `<div class="maille" data-help="maille"><span class="mt">Découpage</span><div class="seg" role="radiogroup" aria-label="Découpage de la carte">${MAILLES.map((m) =>
+    `<button role="radio" aria-checked="${m.id === cur}" class="${m.id === cur ? "on" : ""}" data-m="${m.id}" title="${esc(m.tip)} (touche T)">${esc(m.short || m.name)}</button>`).join("")}</div></div>`;
+  // totals (monuments, MW, PIB…) by territory: per inhabitant by default, the raw total on demand
+  if (L.level && aggKind(L.id) === "sum" && L.id !== "pop") {
+    h += `<div class="maille mesure"><span class="mt">Mesure</span><div class="seg" role="radiogroup" aria-label="Mesure">${[["hab", L.id === "gdp" ? "Par habitant" : "Pour 100 000 hab."], ["tot", "Total"]].map(([p, n]) =>
+      `<button role="radio" aria-checked="${M.per === p}" class="${M.per === p ? "on" : ""}" data-p="${p}" title="${p === "hab" ? "Rapporté à la population : compare des territoires de tailles différentes" : "Total brut : les grands territoires ressortent par leur seule taille"}">${n}</button>`).join("")}</div></div>`;
+  }
+  return h;
+}
+function mailleInfo(L) {
+  if (!L.level) return "";
+  const m = maille(L.level), U = L.units.list;
+  const ex = (u, ic, lab) => u >= 0 ? `<button class="unit-x" data-unit="${U[u].rep}" title="${lab} : aller à ${esc(U[u].name)}">${ic} ${esc(U[u].name)} <b>${esc(L.f(L.gval[u]))}</b></button>` : "";
+  const nd = U.length - L.nRanked;
+  return `<div class="maille-x">${ex(L.gMax, "🥇", "Valeur la plus haute")}${ex(L.gMin, "🧊", "Valeur la plus basse")}</div>
+    <div class="src">${L.nRanked} ${esc(m.name.toLowerCase())}${nd > 0 ? ` (${nd} sans donnée)` : ""} · ${esc(aggMethod(L.id, L.level))}.</div>`;
 }
 
 function natLensRef(id) {

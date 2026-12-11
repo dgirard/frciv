@@ -3,13 +3,28 @@ export const W = {};
 
 const SQ3 = Math.sqrt(3);
 
-export async function loadWorld() {
-  const names = ["meta", "cells", "cities", "wonders", "depts", "borders", "communes", "elections", "extra", "extra_lenses", "catalog", "lines"];
-  const res = await Promise.all(names.map((n) => fetch(`data/${n}.json`).then((r) => {
+// Data comes from data/<name>.json, or, in a self-contained build (sandboxed hubs without network),
+// from data/<name>.js scripts that fill window.FRCIV_DATA before the app starts.
+// (FRCIV_GZ holds the same files gzip-compressed in base64, unpacked by the browser: 4x lighter to download.)
+export function getJSON(n) {
+  const pre = globalThis.FRCIV_DATA?.[n];
+  if (pre) return Promise.resolve(pre);
+  const gz = globalThis.FRCIV_GZ?.[n];
+  if (gz) {
+    const bytes = Uint8Array.from(atob(gz), (c) => c.charCodeAt(0));
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+  }
+  return fetch(`data/${n}.json`).then((r) => {
     if (!r.ok) throw new Error(`data/${n}.json: ${r.status}`);
     return r.json();
-  })));
-  const [meta, cells, cities, wonders, depts, borders, communes, elections, extra, extraLenses, catalog, lines] = res;
+  });
+}
+
+export async function loadWorld() {
+  const names = ["meta", "cells", "cities", "wonders", "depts", "borders", "communes", "elections", "extra", "extra_lenses", "catalog", "lines", "mailles"];
+  const res = await Promise.all(names.map(getJSON));
+  const [meta, cells, cities, wonders, depts, borders, communes, elections, extra, extraLenses, catalog, lines, mailles] = res;
+  W.mailles = mailles;
   W.meta = meta;
   W.R = meta.hex.size / 1000; // hex circumradius in km (world units)
   W.c = cells.cells;
@@ -51,6 +66,7 @@ export async function loadWorld() {
   const COUNTS = new Set(["pop", "jobs", "gdp", "mh", "faith", "castle", "beds", "mw", "renew", "students", "museum", "rail", "qpv", "fest", "acc_n",
     ...catalog.indicators.filter((m) => m.sum).map((m) => m.id)]);
   for (const [id, vals] of Object.entries(W.lens)) if (!COUNTS.has(id) && Array.isArray(vals)) fillDom(vals);
+  W.COUNTS = COUNTS;
   for (const d of depts.depts) d.cat = catalog.depts[d.code] || {};
   for (const c of communes) { c.cat = catalog.communes[c.code] || {}; c.flags = catalog.flags[c.code] || []; }
   W.xnat = extra.nat;
@@ -166,6 +182,26 @@ export function encodeHash(query) {
 }
 export function shareUrl() {
   return SHARE_BASE ? SHARE_BASE + location.hash : location.href;
+}
+// Hubs that show the page in a frame without passing the link's "#…" to it (SFEIR Artifact Hub):
+// the view travels as a short "view code" that the recipient pastes in "Ouvrir une vue".
+export const VIEW_CODE_HOME = document.querySelector('meta[name="frciv-view-code"]')?.content ?? null;
+export const USE_VIEW_CODE = VIEW_CODE_HOME !== null;
+const b64u = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (c) => new TextDecoder().decode(Uint8Array.from(atob(c.replace(/-/g, "+").replace(/_/g, "/")), (x) => x.charCodeAt(0)));
+export function viewCode() {
+  const q = hashParams().toString().replace(/%3A/g, ":").replace(/%2C/g, ",");
+  return q ? "frciv-" + b64u(q) : "";
+}
+// Accepts a view code, a full link with "#…", or a raw "v=…&lens=…" string; returns the query or null.
+export function parseViewCode(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/frciv-([A-Za-z0-9_-]+)/);
+  try {
+    const q = m ? unb64u(m[1]) : t.includes("#") ? t.slice(t.indexOf("#") + 1) : t;
+    const p = new URLSearchParams(q.startsWith("s-") ? fromHex(q.slice(2)) : q);
+    return ["v", "lens", "sel", "mission", "ouvert"].some((k) => p.has(k)) ? p.toString() : null;
+  } catch { return null; }
 }
 
 export const NEIGH = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];

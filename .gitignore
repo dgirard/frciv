@@ -6,3 +6,5 @@ build/
 __pycache__/
 *.pyc
 .DS_Store
+# self-contained builds (tools/build_standalone.py)
+dist/

@@ -1,6 +1,7 @@
 // Canvas renderer: terrain hexes, coasts, borders, lenses, resources, wonders, city banners.
 import { W, NEIGH, hk, REGION_COLORS, REGION_INK, hexToWorld } from "./data.js";
 import { byId, prepareLens } from "./lenses.js";
+import { units } from "./maille.js";
 
 const SQ3 = Math.sqrt(3);
 export const S = {
@@ -199,9 +200,11 @@ export function draw() {
   }
   // terrain decoration
   if (R >= 9 && !L) decorate(c, R, vis);
+  // boundaries of the aggregation units (EPCI, arrondissements, départements, régions)
+  if (L?.level) drawUnitEdges(c, R, vis, L.level);
   // grid
   if (R >= 14) {
-    c.strokeStyle = L ? "rgba(0,0,0,.25)" : "rgba(30,25,10,.18)"; c.lineWidth = 1;
+    c.strokeStyle = L?.level ? "rgba(0,0,0,.1)" : L ? "rgba(0,0,0,.25)" : "rgba(30,25,10,.18)"; c.lineWidth = 1;
     c.beginPath();
     for (let i = 0; i < W.n; i++) { if (!vis(W.x[i], W.y[i])) continue; const [sx, sy] = toScreen(W.x[i], W.y[i]); hexPath(c, sx, sy, R); }
     c.stroke();
@@ -229,7 +232,7 @@ export function draw() {
   const dataLens = L && !L.cat;
   if (S.showRes && R >= 13 && !dataLens) drawResources(c, R, vis, L);
   if (S.showYields && R >= 22) drawYields(c, R, vis);
-  drawHighlight(c, R, vis);
+  drawHighlight(c, R, vis, L);
   S.wonderBoxes = [];
   if (S.showWonders && !dataLens) drawWonders(c, R, vis);
   drawFrames(c, true);
@@ -460,8 +463,42 @@ function drawYields(c, R, vis) {
   }
 }
 
-function drawHighlight(c, R, vis) {
+const unitEdgeCache = {};
+function unitEdgesOf(level) {
+  if (unitEdgeCache[level]) return unitEdgeCache[level];
+  const { gi } = units(level), out = [];
+  for (let i = 0; i < W.n; i++) {
+    const q = W.c.q[i], r = W.c.r[i];
+    for (const [dq, dr] of NEIGH) {
+      const j = W.idx.get(hk(q + dq, r + dr));
+      if (j == null || j < i || gi[i] === gi[j]) continue;
+      out.push(edgeOf(i, q + dq, r + dr));
+    }
+  }
+  return (unitEdgeCache[level] = out);
+}
+function drawUnitEdges(c, R, vis, level) {
+  const fine = level === "epci" || level === "arr";
+  c.strokeStyle = fine ? "rgba(10,14,20,.55)" : "rgba(10,14,20,.8)";
+  c.lineWidth = fine ? Math.max(0.8, Math.min(1.6, R / 9)) : Math.max(1.2, Math.min(2.6, R / 6));
+  c.lineCap = "round"; c.beginPath();
+  for (const [x0, y0, x1, y1] of unitEdgesOf(level)) {
+    if (!vis(x0, y0)) continue;
+    const [a, b] = toScreen(x0, y0), [d, e] = toScreen(x1, y1); c.moveTo(a, b); c.lineTo(d, e);
+  }
+  c.stroke();
+}
+
+function drawHighlight(c, R, vis, L) {
   const sel = S.sel;
+  // aggregated lens: outline the unit under the cursor, and the one holding the selected hex
+  if (L?.level) {
+    const U = L.units;
+    // dark casing under a light line, readable on the light and on the dark colours of the ramp
+    const ring = (i, col, lw) => { const set = new Set(U.list[U.gi[i]].hexes); outlineSet(c, set, "rgba(8,12,20,.9)", lw + 2.5); outlineSet(c, set, col, lw); };
+    if (sel?.type === "hex" && U.gi[sel.id] >= 0) ring(sel.id, "#f6dc8c", Math.max(2, Math.min(3.5, R / 4)));
+    if (S.hover >= 0 && U.gi[S.hover] >= 0) ring(S.hover, "#ffffff", Math.max(1.8, Math.min(3, R / 5)));
+  }
   if (sel?.type === "city") {
     const hs = W.cityHexes.get(sel.id) || [];
     c.fillStyle = "rgba(255,235,170,.16)";
